@@ -1,0 +1,46 @@
+AQROBİLGİ DIGITAL GLOBAL — veb versiya 2.0
+
+A) İNTERNETƏ YERLƏŞDİRMƏ (GitHub Pages, açıq anbar üçün pulsuz)
+Qeyd: bu addımlar GitHub-ın rəsmi təlimatına əsaslanır, amma telefondan
+tərəfimizdən sınanmayıb. Menyu adları bir qədər fərqlənə bilər. Telefonda menyu
+görünməsə, Chrome-da "Kompüter versiyası" (Desktop site) seçin.
+
+1. Bu ZIP-i telefonda "Files" tətbiqi ilə açın (çıxarın).
+2. github.com saytında hesab açın və ya hesabınıza daxil olun.
+3. "+" > "New repository". Ad: aqrobilgi. "Public" seçin.
+   "Add a README file" seçimini aktiv edin. Yaradın.
+4. Anbarda "Add file" > "Upload files". Çıxarılmış faylların HAMISINI seçib
+   yükləyin (qovluğun özünü və ya ZIP-i yox). Sonra "Commit changes".
+5. "Settings" > "Pages" > "Build and deployment":
+   Source: "Deploy from a branch", Branch: main, qovluq: / (root). "Save".
+6. 10 dəqiqəyə qədər gözləyin. Ünvan adətən belə olur:
+   https://ISTIFADECI-ADINIZ.github.io/aqrobilgi/
+   (ISTIFADECI-ADINIZ yerinə GitHub istifadəçi adınız.)
+
+DİQQƏT: "Public" anbarda proqramın kodunu hamı görə bilər. Sahələriniz və
+qeydləriniz anbara düşmür. Anbara heç vaxt parol, token və ya API açarı yazmayın.
+
+B) YERLƏŞDİRDİKDƏN SONRA
+1. Ünvanı Chrome-da açın, bir dəfə yeniləyin.
+2. Məlumat > Sistem yoxlaması > "İnternet xidmətlərini yoxla".
+3. "Hesabatı kopyala" və nəticəni göndərin.
+4. "Quraşdır" düyməsi və ya Chrome menyusu > "Ana ekrana əlavə et".
+
+C) KÖHNƏ MƏLUMATLAR
+Yeni ünvan köhnə linkin məlumatlarını görmür. Köhnə yerdə:
+Məlumat > Fayl kimi yüklə. Yeni yerdə: Məlumat > Bərpa.
+
+D) YENİLƏMƏ
+Yeni ZIP-in fayllarını eyni anbara yenidən yükləyin. Tətbiqdə yeniləmə
+düyməsi görünəndə basın.
+
+E) HAZIR OLMAYANLAR VƏ MƏHDUDİYYƏTLƏR
+- Hesab, bulud sinxronizasiyası və ödəniş sistemi yoxdur.
+- Veb versiyada AI üçün ayrıca Cloudflare Worker qurulmalıdır. Real AI modeli
+  ilə sınaqdan keçirilməyib.
+- Peyk bölməsi yalnız süni məlumatla sınanıb; real xidmətlə yoxlanmayıb.
+- Hava və peyk üçün internet lazımdır.
+- Rus dili qismidir; ingilis və türk dilləri yoxdur.
+- Dərs mətnləri mütəxəssis tərəfindən yoxlanmayıb.
+- Pestisid və xəstəlik bazası, Marketplace və APK yoxdur.
+- Hesablamalar və AI cavabları aqronom tövsiyəsini əvəz etmir.
