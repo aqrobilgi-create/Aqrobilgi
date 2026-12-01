@@ -1,5 +1,5 @@
 // v2.0: haqqında və məxfilik, sistem yoxlaması, quraşdırma, xəta qeydi
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.1';
 
 // ---------- gözlənilməz xətalar: yalnız yaddaşda saxlanır, heç yerə göndərilmir ----------
 const errorLog = [];
@@ -108,7 +108,7 @@ const FINAL_PAGES = {
       card('Məlumatlarınız harada qalır', ['Sahələr, jurnal, analizlər, ağac pasportları və fotolar bu brauzerin yaddaşında saxlanır.', 'Hesab sistemi və bulud sinxronizasiyası yoxdur. Brauzer məlumatını silsəniz və ya telefon itsə, nüsxəniz yoxdursa məlumat bərpa olunmur.', 'Proqrama reklam və ya istifadəçi izləmə kodu əlavə edilməyib.']) +
       card('İnternetə nə göndərilir', window.ARTIFACT ? ['AI funksiyasından istifadə edəndə yazdığınız sual, seçdiyiniz foto və cavab üçün lazım olan məlumat Claude-a göndərilir.', 'Mikrofonla sual verəndə səs brauzerin və ya Claude tətbiqinin nitqi tanıma xidməti ilə mətnə çevrilir.', 'Bu linkdə hava və peyk xidmətlərinə sorğu göndərilmir.'] :
         ['<b>Hava proqnozu:</b> seçilən yerin koordinatı MET Norway xidmətinə gedir.', '<b>Peyk:</b> axtarılan yer və ya sahə sərhədi Element 84 kataloquna, şəkil sorğuları isə Amazon (AWS) serverlərinə gedir.', '<b>AI:</b> yalnız özünüz AI ayarlarını yazandan sonra sual və fotolar sizin göstərdiyiniz Worker ünvanına, oradan isə Worker-də qurulmuş AI xidmətinə gedir.', 'Hər internet xidməti adi qaydada IP ünvanınızı da görə bilər.']) +
-      card('Bilməli olduqlarınız', ['Hesablamalar və AI cavabları köməkçi məlumatdır, aqronom rəyini əvəz etmir. AI diaqnozu yalnız ehtimaldır.', 'Dərmanlamadan əvvəl preparatın rəsmi etiketini oxuyun və mütəxəssislə məsləhətləşin. Zəhərlənmə zamanı 103-ə zəng edin.', 'Peyklə ölçmə təxminidir və kadastr sənədi deyil. NDVI xəstəlik və ya zərərverici diaqnozu qoymur.', 'Dərslərin mətni mütəxəssis tərəfindən yoxlanmayıb.']) +
+      card('Bilməli olduqlarınız', ['Hesablamalar və AI cavabları köməkçi məlumatdır, aqronom rəyini əvəz etmir. AI diaqnozu yalnız ehtimaldır.', 'Dərmanlamadan əvvəl preparatın rəsmi etiketini oxuyun və mütəxəssislə məsləhətləşin. Zəhərlənmə zamanı 103-ə zəng edin.', 'Peyklə ölçmə təxminidir və kadastr sənədi deyil. NDVI və digər peyk göstəriciləri xəstəlik və ya zərərverici diaqnozu qoymur.', 'Dərslərin mətni mütəxəssis tərəfindən yoxlanmayıb.']) +
       card('Mənbələr', ['Hava məlumatı: MET Norway.', 'Peyk məlumatı: Copernicus Sentinel-2 (Element 84 Earth Search).']) +
       '<a class="line" href="#system"><span><b>Sistem yoxlaması</b><small>Bu telefonda nə işləyir</small></span><em>›</em></a>';
   }

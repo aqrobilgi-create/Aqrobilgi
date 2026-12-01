@@ -1,4 +1,4 @@
-AQROBİLGİ DIGITAL GLOBAL — veb versiya 2.0
+AQROBİLGİ DIGITAL GLOBAL — veb versiya 2.1
 
 A) İNTERNETƏ YERLƏŞDİRMƏ (GitHub Pages, açıq anbar üçün pulsuz)
 Qeyd: bu addımlar GitHub-ın rəsmi təlimatına əsaslanır, amma telefondan
@@ -44,3 +44,9 @@ E) HAZIR OLMAYANLAR VƏ MƏHDUDİYYƏTLƏR
 - Dərs mətnləri mütəxəssis tərəfindən yoxlanmayıb.
 - Pestisid və xəstəlik bazası, Marketplace və APK yoxdur.
 - Hesablamalar və AI cavabları aqronom tövsiyəsini əvəz etmir.
+
+v2.1: peykdə 6 göstərici — NDVI, NDRE, EVI, GNDVI, NDMI, SAVI.
+NDRE = (B8A-B05)/(B8A+B05), 20 m. NDMI = (B8A-B11)/(B8A+B11), 20 m.
+EVI = 2.5*(B08-B04)/(B08+6*B04-7.5*B02+1). GNDVI = (B08-B03)/(B08+B03).
+SAVI = 1.5*(B08-B04)/(B08+B04+0.5). NDVI = (B08-B04)/(B08+B04).
+Yeni göstəricilər süni peyk məlumatı ilə yoxlanılıb.

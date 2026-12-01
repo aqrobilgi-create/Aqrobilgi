@@ -131,7 +131,8 @@ async function openCog(url) {
   return cog;
 }
 
-// Sentinel-2 L2A: Element 84 Earth Search (açar tələb etmir, xidmətə zəmanət verilmir) və NDVI hesabı
+// Sentinel-2 L2A: Element 84 Earth Search (açar tələb etmir, xidmətə zəmanət verilmir) və bitki göstəriciləri
+const SPECTRAL = ['blue', 'green', 'red', 'nir', 'rededge1', 'nir08', 'swir16'];
 const STAC = 'https://earth-search.aws.element84.com/v1/search';
 async function searchScenes(geometry, days, maxCloud) {
   const end = new Date(), start = new Date(end - days * 864e5);
@@ -147,10 +148,11 @@ async function searchScenes(geometry, days, maxCloud) {
 function sceneOf(f) {
   const p = f.properties || {}, a = f.assets || {}, crs = crsFromEpsg(p['proj:code'] || p['proj:epsg']);
   const safe = k => { try { const u = new URL(a[k].href); return u.protocol === 'https:' && u.hostname.endsWith('.amazonaws.com') ? u.href : null; } catch (e) { return null; } };
-  const hrefs = { red: safe('red'), nir: safe('nir'), scl: safe('scl'), visual: safe('visual') };
-  if (!crs || !p.datetime || Object.values(hrefs).some(v => !v)) return null;
+  const hrefs = Object.fromEntries([...SPECTRAL, 'scl', 'visual'].map(k => [k, safe(k)]));
+  // əlavə lentlər olmasa da, görüntü və NDVI işləyir
+  if (!crs || !p.datetime || ['red', 'nir', 'scl', 'visual'].some(k => !hrefs[k])) return null;
   return { id: String(f.id), date: String(p.datetime).slice(0, 10), cloud: Number(p['eo:cloud_cover']), crs, hrefs,
-    offsetApplied: p['earthsearch:boa_offset_applied'] === true, baseline: String(p['s2:processing_baseline'] || ''), bands: { red: a.red['raster:bands']?.[0] || {}, nir: a.nir['raster:bands']?.[0] || {} } };
+    offsetApplied: p['earthsearch:boa_offset_applied'] === true, baseline: String(p['s2:processing_baseline'] || ''), bands: Object.fromEntries(SPECTRAL.map(k => [k, a[k]?.['raster:bands']?.[0] || {}])) };
 }
 // Düzəliş artıq fayla tətbiq olunubsa, metadata-dakı offset İKİNCİ DƏFƏ tətbiq edilmir
 function calibration(scene, band) {
@@ -161,48 +163,80 @@ function calibration(scene, band) {
 // SCL sinifləri: 4 bitki, 5 açıq torpaq, 6 su, 7 təsnif edilməyib. Bulud, kölgə, qar və boş piksellər atılır.
 const GOOD_SCL = new Set([4, 5, 6, 7]);
 const MIN_VALID_SHARE = 0.3;
-async function computeNDVI(scene, ring) {
-  const [red, nir, scl] = await Promise.all([openCog(scene.hrefs.red), openCog(scene.hrefs.nir), openCog(scene.hrefs.scl)]);
-  const poly = ring.map(q => toUTM(q, scene.crs)), px = poly.map(red.toPixel);
+// Hər göstəricinin lentləri eyni piksel ölçüsündədir. Birinci lent hesablama torunu müəyyən edir.
+// edges: yalnız göstərmək üçün siniflər (aqronomik norma deyil); range: rəng şkalasının ucları
+const GREENS = [[140, 90, 50], [214, 150, 66], [240, 220, 90], [120, 190, 70], [10, 100, 45]];
+const normalized = (a, b) => (a - b) / (a + b);
+const INDICES = {
+  ndvi: { name: 'NDVI', hint: 'yaşıl örtüyün sıxlığı və canlılığı', bands: ['nir', 'red'], calc: v => normalized(v.nir, v.red), edges: [0.2, 0.4, 0.6], range: [0, 0.9], colors: GREENS },
+  ndre: { name: 'NDRE', hint: 'qırmızı kənar lenti: xlorofil fərqləri', bands: ['nir08', 'rededge1'], calc: v => normalized(v.nir08, v.rededge1), edges: [0.1, 0.2, 0.35], range: [0, 0.6], colors: GREENS,
+    about: 'NDRE yarpaqdakı xlorofil fərqlərinə həssasdır və adətən orta və sıx örtükdə daha faydalıdır. Aşağı hissəni azot çatışmazlığı kimi qəbul etməyin: səbəbi yalnız sahədə və analizlə müəyyən etmək olar.' },
+  evi: { name: 'EVI', hint: 'sıx örtükdə fərqləri daha yaxşı göstərə bilir', bands: ['nir', 'red', 'blue'], calc: v => { const base = v.nir + 6 * v.red - 7.5 * v.blue + 1; return base < 0.1 ? NaN : 2.5 * (v.nir - v.red) / base; }, edges: [0.15, 0.3, 0.5], range: [0, 0.8], colors: GREENS,
+    about: 'EVI bitki örtüyünü göstərir. Sıx örtükdə NDVI-dən az “doyur” və torpaq, atmosfer təsirini qismən azaldır. Duman və bulud qalığı nəticəni poza bilər.' },
+  gndvi: { name: 'GNDVI', hint: 'yaşıl lent: xlorofilə həssas göstərici', bands: ['nir', 'green'], calc: v => normalized(v.nir, v.green), edges: [0.2, 0.4, 0.6], range: [0, 0.8], colors: GREENS,
+    about: 'GNDVI yaşıl lentdən istifadə edir və xlorofil fərqlərinə həssasdır. Qidalanma, suvarma və ya xəstəlik diaqnozu qoymur.' },
+  ndmi: { name: 'NDMI', hint: 'bitki örtüyündəki nəmliklə əlaqəli', bands: ['nir08', 'swir16'], calc: v => normalized(v.nir08, v.swir16), edges: [-0.1, 0.1, 0.3], range: [-0.3, 0.5], colors: [[150, 90, 40], [215, 160, 90], [235, 228, 190], [100, 175, 210], [20, 80, 160]],
+    about: 'NDMI bitki örtüyündəki nəmliklə əlaqəlidir. Torpağın nəmliyini ölçmür və susuzluq diaqnozu qoymur. Seyrək örtükdə torpaq rəqəmə güclü təsir edir. Suvarma qərarından əvvəl torpağı və bitkini sahədə yoxlayın.' },
+  savi: { name: 'SAVI', hint: 'seyrək örtükdə torpağın təsirini azaldır', bands: ['nir', 'red'], calc: v => 1.5 * (v.nir - v.red) / (v.nir + v.red + 0.5), edges: [0.15, 0.3, 0.45], range: [0, 0.7], colors: GREENS,
+    about: 'SAVI seyrək bitki örtüyündə torpağın parlaqlıq təsirini azaldır (L = 0,5). Cavan bağ və örtüyün zəif olduğu dövr üçün NDVI ilə yanaşı baxın.' }
+};
+const stopsOf = x => [x.range[0], ...x.edges, x.range[1]];
+function indexColor(key, v) {
+  const x = INDICES[key], stops = stopsOf(x), t = Math.min(x.range[1], Math.max(x.range[0], v)), i = Math.max(1, stops.findIndex(q => q >= t)), a = stops[i - 1], b = stops[i];
+  return x.colors[i - 1].map((c, k) => Math.round(c + (x.colors[i][k] - c) * (t - a) / (b - a)));
+}
+const once = (map, key, make) => { if (!map.has(key)) map.set(key, make()); return map.get(key); };
+async function computeIndex(scene, ring, key, cache = new Map()) {
+  const index = INDICES[key];
+  if ([...index.bands, 'scl'].some(k => !scene.hrefs[k])) throw new Error(`${index.name} üçün lazım olan peyk lenti bu görüntüdə yoxdur.`);
+  const open = k => once(cache, scene.hrefs[k], () => openCog(scene.hrefs[k]));
+  const read = async (k, ...box) => { const cog = await open(k); return once(cache, scene.hrefs[k] + '|' + box.join(','), () => cog.read(...box)); };
+  const [scl, ...layers] = await Promise.all([open('scl'), ...index.bands.map(open)]), grid = layers[0];
+  if (layers.some(c => c.width !== grid.width || c.height !== grid.height || c.res[0] !== grid.res[0] || c.origin[0] !== grid.origin[0] || c.origin[1] !== grid.origin[1])) throw new Error('Peyk laylarının ölçüləri uyğun deyil');
+  const poly = ring.map(q => toUTM(q, scene.crs)), px = poly.map(grid.toPixel);
   const x0 = Math.floor(Math.min(...px.map(p => p[0]))), y0 = Math.floor(Math.min(...px.map(p => p[1])));
   const w = Math.ceil(Math.max(...px.map(p => p[0]))) - x0, h = Math.ceil(Math.max(...px.map(p => p[1]))) - y0;
-  if (x0 < 0 || y0 < 0 || x0 + w > red.width || y0 + h > red.height) throw new Error('Bu görüntü sahəni tam əhatə etmir. Başqa tarix və ya görüntü seçin.');
-  if (w > 600 || h > 600) throw new Error('Sahə çox böyükdür (hər istiqamətdə ən çoxu 6 km).');
-  if (nir.width !== red.width || nir.res[0] !== red.res[0]) throw new Error('Qırmızı və NIR lay ölçüləri uyğun deyil');
-  const corner = [red.origin[0] + x0 * red.res[0], red.origin[1] - y0 * red.res[1]];
-  const s0 = scl.toPixel(corner).map(Math.floor), sw = Math.ceil(w * red.res[0] / scl.res[0]) + 2, sh = Math.ceil(h * red.res[1] / scl.res[1]) + 2;
-  const [R, N, S] = await Promise.all([red.read(x0, y0, w, h), nir.read(x0, y0, w, h), scl.read(s0[0], s0[1], sw, sh)]);
-  const cr = calibration(scene, 'red'), cn = calibration(scene, 'nir'), values = new Float32Array(w * h).fill(NaN), good = [];
+  if (x0 < 0 || y0 < 0 || x0 + w > grid.width || y0 + h > grid.height) throw new Error('Bu görüntü sahəni tam əhatə etmir. Başqa tarix və ya görüntü seçin.');
+  if (w * grid.res[0] > 6000 || h * grid.res[1] > 6000) throw new Error('Sahə çox böyükdür (hər istiqamətdə ən çoxu 6 km).');
+  const corner = [grid.origin[0] + x0 * grid.res[0], grid.origin[1] - y0 * grid.res[1]];
+  const s0 = scl.toPixel(corner).map(Math.floor), sw = Math.ceil(w * grid.res[0] / scl.res[0]) + 2, sh = Math.ceil(h * grid.res[1] / scl.res[1]) + 2;
+  const [S, ...data] = await Promise.all([read('scl', s0[0], s0[1], sw, sh), ...index.bands.map(k => read(k, x0, y0, w, h))]);
+  const cal = index.bands.map(k => calibration(scene, k)), values = new Float32Array(w * h).fill(NaN), good = [], pixel = {};
   let total = 0, negative = 0, clear = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const centre = [corner[0] + (x + 0.5) * red.res[0], corner[1] - (y + 0.5) * red.res[1]];
+    const centre = [corner[0] + (x + 0.5) * grid.res[0], corner[1] - (y + 0.5) * grid.res[1]];
     if (!inside(centre, poly)) continue;
     total++;
     const i = y * w + x, [sx, sy] = scl.toPixel(centre).map(Math.floor), cls = S[(sy - s0[1]) * sw + (sx - s0[0])];
-    if (!R[i] || !N[i] || !GOOD_SCL.has(cls)) continue;
+    if (data.some(band => !band[i]) || !GOOD_SCL.has(cls)) continue;
     clear++;
-    const r = R[i] * cr.scale + cr.offset, n = N[i] * cn.scale + cn.offset;
-    if (r <= 0 || n <= 0) { negative++; continue; }
-    const v = (n - r) / (n + r); values[i] = v; good.push(v);
+    let broken = false;
+    index.bands.forEach((k, j) => {
+      let value = data[j][i] * cal[j].scale + cal[j].offset;
+      // tünd bitki üzərində mavi lent sıfıra çox yaxın ola bilər
+      if (k === 'blue' && value <= 0 && value >= -0.01) value = 0;
+      else if (value <= 0) broken = true;
+      pixel[k] = value;
+    });
+    if (broken) { negative++; continue; }
+    const v = index.calc(pixel);
+    if (!Number.isFinite(v) || Math.abs(v) > 1.2) continue;
+    values[i] = v; good.push(v);
   }
   if (!total) throw new Error('Sahə peyk pikselindən kiçikdir. Daha böyük sahə çəkin.');
   if (clear && negative / clear > 0.2) throw new Error('Bu görüntünün kalibrləmə məlumatı ziddiyyətlidir. Yanlış nəticə göstərməmək üçün hesablanmadı. Başqa tarix seçin.');
-  const share = good.length / total, base = { scene: scene.id, date: scene.date, total, count: good.length, share, x0, y0, w, h, corner, res: red.res };
+  const share = good.length / total, base = { ix: key, scene: scene.id, date: scene.date, total, count: good.length, share, x0, y0, w, h, corner, res: grid.res };
   if (share < MIN_VALID_SHARE || !good.length) return { ...base, usable: false };
   good.sort((a, b) => a - b);
-  const bins = [0, 0, 0, 0]; good.forEach(v => bins[v < 0.2 ? 0 : v < 0.4 ? 1 : v < 0.6 ? 2 : 3]++);
+  const bins = [0, 0, 0, 0]; good.forEach(v => bins[index.edges.filter(e => v >= e).length]++);
   return { ...base, usable: true, values, mean: good.reduce((a, v) => a + v, 0) / good.length, median: good[Math.floor(good.length / 2)], min: good[0], max: good[good.length - 1], bins: bins.map(b => b / good.length) };
 }
-const RAMP = [[0, [140, 90, 50]], [0.2, [214, 150, 66]], [0.4, [240, 220, 90]], [0.6, [120, 190, 70]], [0.9, [10, 100, 45]]];
-function ndviColor(v) {
-  const t = Math.min(0.9, Math.max(0, v)), i = Math.max(1, RAMP.findIndex(s => s[0] >= t)), [a, ca] = RAMP[i - 1], [b, cb] = RAMP[i];
-  return ca.map((c, k) => Math.round(c + (cb[k] - c) * (t - a) / (b - a)));
-}
+const computeNDVI = (scene, ring) => computeIndex(scene, ring, 'ndvi');
 
 function validRing(r) { return Array.isArray(r) && r.length >= 3 && r.length <= 500 && r.every(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 84); }
 // bazadakı mətn sahələrini yoxlayaraq oxuyur
 function parseRing(text) { try { const r = JSON.parse(text); return validRing(r) ? r.map(p => [p[0], p[1]]) : null; } catch (e) { return null; } }
-function parseHistory(text) { try { return JSON.parse(text).filter(h => h && /^\d{4}-\d\d-\d\d$/.test(h.date) && ['mean', 'min', 'max', 'share'].every(k => Number.isFinite(h[k]))).map(h => ({ date: h.date, scene: String(h.scene || '').slice(0, 80), mean: h.mean, min: h.min, max: h.max, share: h.share })).slice(-150); } catch (e) { return []; } }
+function parseHistory(text) { try { return JSON.parse(text).filter(h => h && /^\d{4}-\d\d-\d\d$/.test(h.date) && ['mean', 'min', 'max', 'share'].every(k => Number.isFinite(h[k])) && (h.ix === undefined || Object.hasOwn(INDICES, h.ix))).map(h => ({ ix: h.ix || 'ndvi', date: h.date, scene: String(h.scene || '').slice(0, 80), mean: h.mean, min: h.min, max: h.max, share: h.share })).slice(-480); } catch (e) { return []; } }
 const MARKUP = `
   <section class="card net">
     <h2>1. Yeri tapın</h2>
@@ -228,10 +262,14 @@ const MARKUP = `
     <div class="join"><input id="pk-fname" maxlength="80" placeholder="Sahənin adı" aria-label="Sahənin adı"><button type="button" id="pk-save">Yadda saxla</button></div>
     <button type="button" id="pk-export">Bu sahəni fayl kimi yüklə</button>
   </section>
-  <button type="button" id="pk-ndvi" class="main net">🌿 NDVI hesabla</button>
+  <section class="card net"><h2>3. Bitki göstəriciləri</h2>
+    <label>Göstərici<select id="pk-index"></select></label>
+    <button type="button" id="pk-ndvi" class="main">🌿 NDVI hesabla</button>
+    <button type="button" id="pk-all">📊 6 göstəricinin hamısını hesabla</button>
+    <p class="muted">“Hamısını hesabla” daha çox peyk lenti yükləyir və daha çox mobil internet sərf edir. NDRE və NDMI üçün piksel 20 m, digərləri üçün 10 m-dir.</p></section>
   <div id="pk-result"></div>
   <section class="card"><h2>Sərhədi olan sahələrim</h2><div id="pk-fields"></div><button type="button" id="pk-exportall">Hamısının ehtiyat nüsxəsini yüklə</button><label>Sahə faylından bərpa<input type="file" id="pk-import" accept=".geojson,.json,application/json,application/geo+json"></label><p class="muted">Bu sahələr “Sahələrim” siyahısı ilə ortaqdır və tətbiqin ehtiyat nüsxəsinə daxildir.</p></section>
-  <section class="card net"><h2>NDVI tarixçəsi</h2><div id="pk-history"></div></section>
+  <section class="card net"><h2 id="pk-historytitle">NDVI tarixçəsi</h2><div id="pk-history"></div></section>
   <section class="card net"><h2>Bağlantı yoxlaması</h2><p class="muted">Real peyk xidmətlərinin sizin telefonda işləyib-işləmədiyini yoxlayır.</p><button type="button" id="pk-selftest">Yoxlamanı başlat</button><ul id="pk-testlog"></ul></section>
   <p class="muted net">Peyk xidməti pulsuzdur və açar tələb etmir, amma fasiləsiz işinə zəmanət verilmir. Axtarış zamanı seçdiyiniz yerin koordinatları və ya sahə sərhədi peyk kataloqu xidmətinə göndərilir.</p>
 `;
@@ -319,7 +357,7 @@ function showSize() {
   const m = measure(state.ring), crossed = selfCrosses(state.ring);
   $('size').innerHTML = state.ring.length < 3 ? `<p>Nöqtə: <b>${state.ring.length}</b>. Ölçü üçün ən azı 3 nöqtə qoyun.</p>` : crossed ? '<p class="bad">Sərhəd xətləri kəsişir. Nöqtələri sahənin ətrafı boyunca sıra ilə qoyun.</p>' :
     `<div class="stats"><div><span>Hektar</span><b>${num(m.area / 1e4, 3)}</b></div><div><span>Sot</span><b>${num(m.area / 100, 1)}</b></div><div><span>m²</span><b>${num(m.area, 0)}</b></div><div><span>Perimetr, m</span><b>${num(m.perimeter, 0)}</b></div></div><p class="muted">Təxmini ölçüdür, nöqtələrin dəqiqliyindən asılıdır. Rəsmi torpaq ölçməsi və ya kadastr sənədi deyil.</p>`;
-  $('save').disabled = $('ndvi').disabled = $('export').disabled = state.ring.length < 3 || crossed;
+  $('save').disabled = $('ndvi').disabled = $('all').disabled = $('export').disabled = state.ring.length < 3 || crossed;
   drawLinks();
 }
 $('draw').onclick = () => setDrawing(!state.drawing);
@@ -356,7 +394,7 @@ $('save').onclick = async () => {
   if (state.ring.length < 3 || selfCrosses(state.ring)) return;
   const stored = linked && fields.find(x => x.id === linked.id);
   if (stored && JSON.stringify(stored.ring) !== JSON.stringify(state.ring.map(p => [+p[0].toFixed(7), +p[1].toFixed(7)])) && !$('save').dataset.sure) {
-    $('save').dataset.sure = 1; $('save').textContent = 'Əvəz et'; return note('Bu sahənin sərhədi var. Əvəz etsəniz, NDVI tarixçəsi silinəcək. Razısınızsa, “Əvəz et” basın.', true);
+    $('save').dataset.sure = 1; $('save').textContent = 'Əvəz et'; return note('Bu sahənin sərhədi var. Əvəz etsəniz, göstərici tarixçəsi silinəcək. Razısınızsa, “Əvəz et” basın.', true);
   }
   const ring = state.ring.map(p => [+p[0].toFixed(7), +p[1].toFixed(7)]), c = centerOf(ring);
   $('save').disabled = true;
@@ -364,7 +402,7 @@ $('save').onclick = async () => {
     const had = linked && fields.find(x => x.id === linked.id), moved = had && JSON.stringify(had.ring) !== JSON.stringify(ring);
     state.fieldId = await bridge.save({ id: linked ? linked.id : '', name, ring, ha: String(+(measure(ring).area / 1e4).toFixed(3)), gps: `${c[1].toFixed(6)}, ${c[0].toFixed(6)}`, useArea: !linked || !(+linked.area > 0) || $('usearea').checked });
     state.ring = ring; fields = bridge.list(); $('usearea').checked = false; setDrawing(false);
-    note(moved ? 'Sərhəd yeniləndi. Köhnə sərhədin NDVI tarixçəsi silindi.' : 'Sahə yadda saxlanıldı.');
+    note(moved ? 'Sərhəd yeniləndi. Köhnə sərhədin göstərici tarixçəsi silindi.' : 'Sahə yadda saxlanıldı.');
   } catch (e) { note('Yadda saxlamaq alınmadı.', true); }
   showSize(); drawFields(); drawHistory();
 };
@@ -478,50 +516,88 @@ $('gocoord').onclick = () => {
 };
 $('zin').onclick = () => zoom(1 / 1.5); $('zout').onclick = () => zoom(1.5);
 
-// ---------- NDVI ----------
+// ---------- bitki göstəriciləri ----------
 const meaning = v => v < 0.2 ? 'Orta göstərici aşağıdır: açıq torpaq, çox seyrək bitki, yarpaqsız dövr, su və ya zəif vegetasiya ola bilər.' : v < 0.4 ? 'Orta göstərici zəif-orta vegetasiyaya uyğundur. Bağlarda cərgəarası torpaq bu rəqəmi aşağı sala bilər.' : v < 0.6 ? 'Orta göstərici orta sıxlıqda yaşıl örtüyə uyğundur.' : 'Orta göstərici sıx yaşıl örtüyə uyğundur. Alaq və cərgəarası ot da bu rəqəmi artıra bilər.';
-$('ndvi').onclick = async () => {
+$('index').innerHTML = Object.entries(INDICES).map(([k, x]) => `<option value="${k}">${x.name}: ${x.hint}</option>`).join('');
+const chosen = () => $('index').value || 'ndvi';
+$('index').onchange = () => {
+  $('ndvi').textContent = `🌿 ${INDICES[chosen()].name} hesabla`; drawHistory();
+};
+function unusable(r) { return `<div class="card"><h2>${INDICES[r.ix].name} · ${esc(r.date)}: nəticə göstərilmir</h2><p class="bad">Sahənin yalnız ${Math.round(r.share * 100)}%-i yararlı görünür (bulud, kölgə, qar və ya məlumat yoxluğu). Başqa tarix seçin.</p></div>`; }
+function showDetail(box, r, owner) {
+  state.ndvi = r;
+  if (!r.usable) { state.overlay = null; box.innerHTML = unusable(r); return draw(); }
+  const x = INDICES[r.ix], img = new ImageData(r.w, r.h);
+  r.values.forEach((v, i) => { if (!Number.isNaN(v)) img.data.set([...indexColor(r.ix, v), 255], i * 4); });
+  const cv = document.createElement('canvas'); cv.width = r.w; cv.height = r.h; cv.getContext('2d').putImageData(img, 0, 0);
+  state.overlay = { canvas: cv, crs: state.scene.crs, corner: r.corner, res: r.res }; draw();
+  const reliability = r.share >= 0.8 && r.count >= 100 ? 'yaxşı' : r.share >= 0.6 && r.count >= 30 ? 'orta' : 'aşağı';
+  const e = x.edges.map(v => num(v));
+  box.innerHTML = `<div class="card"><h2>${x.name} · ${esc(r.date)}</h2><div class="stats"><div><span>Orta</span><b>${num(r.mean)}</b></div><div><span>Median</span><b>${num(r.median)}</b></div><div><span>Minimum</span><b>${num(r.min)}</b></div><div><span>Maksimum</span><b>${num(r.max)}</b></div></div>
+    <div class="ramp" id="pk-ramp"></div><div class="scale">${stopsOf(x).map(v => `<span>${num(v)}</span>`).join('')}</div>
+    <ul>${[`${e[0]}-dən aşağı`, `${e[0]} … ${e[1]}`, `${e[1]} … ${e[2]}`, `${e[2]} və yuxarı`].map((t, i) => `<li>${t}: ${Math.round(r.bins[i] * 100)}%</li>`).join('')}</ul>
+    <p class="muted">Siniflər nəticəni göstərmək üçündür, aqronomik norma deyil.</p>
+    ${owner ? '<button type="button" class="main" id="pk-journal">📒 Nəticəni jurnala yaz</button>' : '<p class="muted">Tarixçə və jurnal üçün əvvəlcə sahəni yadda saxlayın, sonra yenidən hesablayın.</p>'}
+    <label>${x.name} qatının görünməsi<input id="pk-opacity" type="range" min="0" max="100" value="${state.opacity * 100}"></label>
+    <p>${r.ix === 'ndvi' ? meaning(r.mean) : x.about}</p>${r.ix === 'ndvi' ? '' : '<p>Eyni sahənin hissələrini və müxtəlif tarixləri müqayisə edin. Fərqli göstəricilərin rəqəmlərini bir-biri ilə müqayisə etməyin.</p>'}
+    <p><b>Məlumat keyfiyyəti: ${reliability}</b> (yararlı piksel: ${r.count} / ${r.total}; piksel ${r.res[0]} m). Bu, aqronomik nəticənin dəqiqlik zəmanəti deyil.</p>
+    <p class="warn">${x.name} xəstəliyi, zərərvericini və ya su çatışmazlığını müəyyən etmir. Şübhəli yerə gedib yoxlayın və aqronomla məsləhətləşin. Sərhəd pikselləri qonşu ərazidən təsirlənə bilər, buludlar bəzən filtrdən keçə bilər.</p>
+    <p class="muted">Mənbə: Copernicus Sentinel-2 L2A (dəyişdirilmiş məlumat, ${esc(r.date.slice(0, 4))}), Element 84 Earth Search. Səhnə: ${esc(r.scene)}</p></div>`;
+  $('ramp').style.background = `linear-gradient(90deg,${x.colors.map((c, i) => `rgb(${c}) ${i * 25}%`).join(',')})`;
+  if (owner) $('journal').onclick = async () => {
+    const button = $('journal'); button.disabled = true;
+    const text = `Peyk ${x.name} (görüntü ${r.date}): orta ${num(r.mean)}, min ${num(r.min)}, maks ${num(r.max)}, yararlı piksel ${Math.round(r.share * 100)}%. Diaqnoz deyil, sahədə yoxlanmalıdır.`;
+    try { const added = await bridge.journal(owner.name, text); button.textContent = added ? '✓ Jurnala yazıldı' : 'Bu nəticə artıq jurnaldadır'; }
+    catch (err) { button.disabled = false; bridge.toast('Jurnala yazmaq alınmadı.'); }
+  };
+  $('opacity').oninput = ev => { state.opacity = ev.target.value / 100; draw(); };
+}
+async function calculate(keys) {
   if (!state.scene) { await findScenes(); if (!state.scene) return; }
-  const token = ++state.calc, ring = state.ring.map(p => [...p]); $('ndvi').disabled = true; note('Real peyk lentləri yüklənir və NDVI hesablanır...');
+  const token = ++state.calc, ring = state.ring.map(p => [...p]), scene = state.scene, cache = new Map(), results = [], failed = [];
+  $('ndvi').disabled = $('all').disabled = true; state.overlay = state.ndvi = null; $('result').innerHTML = ''; draw();
   try {
-    const r = await computeNDVI(state.scene, ring);
-    if (token !== state.calc) return;
-    state.ndvi = r;
-    if (!r.usable) { state.overlay = null; $('result').innerHTML = `<div class="card"><h2>${esc(r.date)}: nəticə göstərilmir</h2><p class="bad">Sahənin yalnız ${Math.round(r.share * 100)}%-i təmiz görünür (bulud, kölgə, qar və ya məlumat yoxluğu). Başqa tarix seçin.</p></div>`; draw(); return note('Keyfiyyət filtri bu görüntünü qəbul etmədi.', true); }
-    const img = new ImageData(r.w, r.h);
-    r.values.forEach((v, i) => { if (!Number.isNaN(v)) img.data.set([...ndviColor(v), 255], i * 4); });
-    const cv = document.createElement('canvas'); cv.width = r.w; cv.height = r.h; cv.getContext('2d').putImageData(img, 0, 0);
-    state.overlay = { canvas: cv, crs: state.scene.crs, corner: r.corner, res: r.res }; draw();
-    const reliability = r.share >= 0.8 && r.count >= 100 ? 'yaxşı' : r.share >= 0.6 && r.count >= 30 ? 'orta' : 'aşağı';
-    const f = fields.find(x => x.id === state.fieldId);
-    const owner = f && JSON.stringify(f.ring) === JSON.stringify(ring.map(p => [+p[0].toFixed(7), +p[1].toFixed(7)])) ? f : null;
-    if (owner) {
-      try { await bridge.history(owner.id, { date: r.date, scene: r.scene, mean: r.mean, min: r.min, max: r.max, share: r.share }); fields = bridge.list(); } catch (x) { bridge.toast('NDVI tarixçəyə yazılmadı.'); }
+    // ardıcıl hesablanır: zəif internetdə eyni anda çox yükləmə olmur və ortaq lent bir dəfə yüklənir
+    for (const key of keys) {
+      note(`Real peyk lentləri yüklənir: ${INDICES[key].name}${keys.length > 1 ? ` (${results.length + failed.length + 1}/${keys.length})` : ''}...`);
+      try { results.push(await computeIndex(scene, ring, key, cache)); }
+      catch (err) { if (keys.length === 1) throw err; failed.push({ key, text: explainError(err) }); for (const k of [...cache.keys()]) cache.delete(k); }
       if (token !== state.calc) return;
     }
-    $('result').innerHTML = `<div class="card"><h2>NDVI · ${esc(r.date)}</h2><div class="stats"><div><span>Orta</span><b>${num(r.mean)}</b></div><div><span>Median</span><b>${num(r.median)}</b></div><div><span>Minimum</span><b>${num(r.min)}</b></div><div><span>Maksimum</span><b>${num(r.max)}</b></div></div>
-      <div class="ramp"></div><div class="scale"><span>0</span><span>0,2</span><span>0,4</span><span>0,6</span><span>0,9+</span></div>
-      <ul>${['0,2-dən aşağı', '0,2 – 0,4', '0,4 – 0,6', '0,6 və yuxarı'].map((t, i) => `<li>${t}: ${Math.round(r.bins[i] * 100)}%</li>`).join('')}</ul>
-      ${owner ? '<button type="button" class="main" id="pk-journal">📒 Nəticəni jurnala yaz</button>' : '<p class="muted">Tarixçə və jurnal üçün əvvəlcə sahəni yadda saxlayın, sonra NDVI-ni yenidən hesablayın.</p>'}
-      <label>NDVI qatının görünməsi<input id="pk-opacity" type="range" min="0" max="100" value="${state.opacity * 100}"></label>
-      <p>${meaning(r.mean)}</p><p><b>Məlumat keyfiyyəti: ${reliability}</b> (təmiz piksel: ${r.count} / ${r.total}). Bu, aqronomik nəticənin dəqiqlik zəmanəti deyil.</p>
-      <p class="warn">NDVI xəstəliyi, zərərvericini və ya su çatışmazlığını müəyyən etmir. Şübhəli yerə gedib yoxlayın və aqronomla məsləhətləşin. Piksel 10 m-dir; sərhəd pikselləri qonşu ərazidən təsirlənə bilər, buludlar bəzən filtrdən keçə bilər.</p>
-      <p class="muted">Mənbə: Copernicus Sentinel-2 L2A (dəyişdirilmiş məlumat, ${esc(r.date.slice(0, 4))}), Element 84 Earth Search. Səhnə: ${esc(r.scene)}</p></div>`;
-    if (owner) $('journal').onclick = async () => {
-      $('journal').disabled = true;
-      const text = `Peyk NDVI (görüntü ${r.date}): orta ${num(r.mean)}, min ${num(r.min)}, maks ${num(r.max)}, təmiz piksel ${Math.round(r.share * 100)}%. Diaqnoz deyil, sahədə yoxlanmalıdır.`;
-      try { const added = await bridge.journal(owner.name, text); $('journal').textContent = added ? '✓ Jurnala yazıldı' : 'Bu nəticə artıq jurnaldadır'; }
-      catch (x) { $('journal').disabled = false; bridge.toast('Jurnala yazmaq alınmadı.'); }
-    };
-    $('opacity').oninput = e => { state.opacity = e.target.value / 100; draw(); };
-    note('NDVI hazırdır.'); drawHistory();
+    const f = fields.find(x => x.id === state.fieldId);
+    const owner = f && JSON.stringify(f.ring) === JSON.stringify(ring.map(p => [+p[0].toFixed(7), +p[1].toFixed(7)])) ? f : null;
+    const usable = results.filter(r => r.usable);
+    if (owner && usable.length) {
+      try { await bridge.history(owner.id, usable.map(r => ({ ix: r.ix, date: r.date, scene: r.scene, mean: r.mean, min: r.min, max: r.max, share: r.share }))); fields = bridge.list(); } catch (x) { bridge.toast('Nəticə tarixçəyə yazılmadı.'); }
+      if (token !== state.calc) return;
+    }
+    if (keys.length === 1) {
+      showDetail($('result'), results[0], owner);
+      note(results[0].usable ? `${INDICES[keys[0]].name} hazırdır.` : 'Keyfiyyət filtri bu görüntünü qəbul etmədi.', !results[0].usable);
+    } else {
+      $('result').innerHTML = `<div class="card"><h2>Bütün göstəricilər · ${esc(scene.date)}</h2><table><thead><tr><th>Göstərici</th><th>Orta</th><th>Min / maks</th><th></th></tr></thead><tbody>${keys.map(k => {
+        const r = results.find(q => q.ix === k), bad = failed.find(q => q.key === k);
+        return `<tr><td><b>${INDICES[k].name}</b></td>${r && r.usable ? `<td>${num(r.mean)}</td><td>${num(r.min)} / ${num(r.max)}</td><td><button type="button" data-pk-show="${k}">Xəritə</button></td>` : `<td colspan="3" class="bad">${esc(bad ? bad.text : 'buludlu və ya məlumat azdır')}</td>`}</tr>`;
+      }).join('')}</tbody></table><p class="muted">Hər göstərici başqa şkaladadır. Onların rəqəmlərini bir-biri ilə müqayisə etməyin. Ətraflı izah və xəritə üçün “Xəritə” basın.</p></div><div id="pk-detail"></div>`;
+      $('result').onclick = ev => {
+        const b = ev.target.closest('[data-pk-show]'); if (!b || token !== state.calc) return;
+        showDetail($('detail'), results.find(q => q.ix === b.dataset.pkShow), owner);
+        $('detail').scrollIntoView({ block: 'start' });
+      };
+      if (usable.length) showDetail($('detail'), usable[0], owner);
+      note(failed.length || usable.length < keys.length ? `${usable.length} göstərici hazırdır, ${keys.length - usable.length} göstərici alınmadı.` : 'Bütün 6 göstərici hazırdır.', !usable.length);
+    }
+    drawHistory();
   } catch (e) { if (token === state.calc) note(explainError(e), true); }
   finally { showSize(); }
-};
+}
+$('ndvi').onclick = () => calculate([chosen()]);
+$('all').onclick = () => calculate(Object.keys(INDICES));
 function drawHistory() {
-  const f = fields.find(x => x.id === state.fieldId);
-  $('history').innerHTML = !f || !f.history.length ? '<p class="muted">Sahəni yadda saxlayıb NDVI hesabladıqca tarixçə burada yığılacaq.</p>' :
-    `<table><thead><tr><th>Tarix</th><th>Orta</th><th>Dəyişmə</th><th>Təmiz</th></tr></thead><tbody>${f.history.map((h, i) => { const prev = f.history[i - 1]; return `<tr><td>${h.date}</td><td>${num(h.mean)}</td><td>${prev ? (h.mean >= prev.mean ? '+' : '') + num(h.mean - prev.mean) + (prev.mean >= 0.2 ? ` (${num((h.mean - prev.mean) / prev.mean * 100, 0)}%)` : '') : '–'}</td><td>${Math.round(h.share * 100)}%</td></tr>`; }).join('')}</tbody></table><p class="muted">Fərq mövsüm, yığım, ot biçini, bulud qalığı və atmosferdən də yarana bilər.</p>`;
+  const f = fields.find(x => x.id === state.fieldId), key = chosen(), list = f ? f.history.filter(h => h.ix === key) : [];
+  $('historytitle').textContent = `${INDICES[key].name} tarixçəsi`;
+  $('history').innerHTML = !list.length ? '<p class="muted">Sahəni yadda saxlayıb hesabladıqca seçilmiş göstəricinin tarixçəsi burada yığılacaq. Digər tarixçəni görmək üçün yuxarıdan göstəricini dəyişin.</p>' :
+    `<table><thead><tr><th>Tarix</th><th>Orta</th><th>Dəyişmə</th><th>Yararlı</th></tr></thead><tbody>${list.map((h, i) => { const prev = list[i - 1]; return `<tr><td>${h.date}</td><td>${num(h.mean)}</td><td>${prev ? (h.mean >= prev.mean ? '+' : '') + num(h.mean - prev.mean) + (prev.mean >= 0.2 ? ` (${num((h.mean - prev.mean) / prev.mean * 100, 0)}%)` : '') : '–'}</td><td>${Math.round(h.share * 100)}%</td></tr>`; }).join('')}</tbody></table><p class="muted">Fərq mövsüm, yığım, ot biçini, bulud qalığı və atmosferdən də yarana bilər.</p>`;
 }
 
 // ---------- bağlantı yoxlaması ----------
@@ -536,24 +612,27 @@ $('selftest').onclick = async () => {
     const list = await searchScenes({ type: 'Point', coordinates: REGIONS.xacmaz }, 90, 80);
     if (!list.length) throw new Error('Xaçmaz üçün görüntü tapılmadı');
     line(true, `${step}: ${list.length} görüntü, ən yenisi ${list[0].date}`);
-    for (const [key, title] of [['visual', 'Rəngli şəkil'], ['red', 'Qırmızı lent'], ['nir', 'NIR lenti'], ['scl', 'Bulud təsnifatı']]) {
+    for (const [key, title] of [['visual', 'Rəngli şəkil'], ['red', 'Qırmızı lent'], ['nir', 'NIR lenti'], ['scl', 'Bulud təsnifatı'], ['blue', 'Mavi lent'], ['green', 'Yaşıl lent'], ['rededge1', 'Qırmızı kənar lenti'], ['nir08', 'Dar NIR lenti'], ['swir16', 'SWIR lenti']]) {
       step = title + ' oxunur';
+      if (!list[0].hrefs[key]) throw new Error('kataloqda bu lent yoxdur');
       const cog = await openCog(list[0].hrefs[key]), c = cog.toPixel(toUTM(REGIONS.xacmaz, list[0].crs)).map(Math.round);
       const data = await cog.read(c[0], c[1], 8, 8);
       line(true, `${step}: ${cog.res[0]} m piksel${data.some(v => v) ? '' : ' (bu nöqtədə məlumat yoxdur)'}`);
     }
-    step = 'Sınaq sahəsində NDVI hesablanır';
-    const [E, N] = toUTM(REGIONS.xacmaz, list[0].crs);
+    const [E, N] = toUTM(REGIONS.xacmaz, list[0].crs), cache = new Map();
     const square = [[-100, -100], [100, -100], [100, 100], [-100, 100]].map(([x, y]) => fromUTM([E + x, N + y], list[0].crs));
-    const r = await computeNDVI(list[0], square);
-    line(true, `${step}: ${r.usable ? 'orta ' + num(r.mean) : 'son görüntü buludludur, filtr işlədi'}`);
+    for (const [key, x] of Object.entries(INDICES)) {
+      step = `Sınaq sahəsində ${x.name} hesablanır`;
+      const r = await computeIndex(list[0], square, key, cache);
+      line(true, `${step}: ${r.usable ? 'orta ' + num(r.mean) : 'son görüntü buludludur, filtr işlədi'}`);
+    }
     line(true, 'Bütün yoxlamalar tamamlandı. Bu ekranın şəklini göndərin.');
   } catch (e) { line(false, `${step}: ${explainError(e)}`); }
 };
 const resized = () => canvas.isConnected ? draw() : removeEventListener('resize', resized);
 addEventListener('resize', resized);
 showSize(); drawFields(); drawHistory(); draw();
-if (!online) note('Burada yalnız ölçmə və saxlama işləyir. Peyk görüntüsü və NDVI üçün veb versiya lazımdır.');
+if (!online) note('Burada yalnız ölçmə və saxlama işləyir. Peyk görüntüsü və göstəricilər üçün veb versiya lazımdır.');
 if (!online) {
   [...root.querySelectorAll('h2')].find(h => h.textContent.startsWith('2.')).textContent = 'Sahəni ölçün';
   root.querySelector('details').open = true;
@@ -567,5 +646,5 @@ async function probe() {
   await openCog(list[0].hrefs.red);
   return `kataloq və peyk faylı oxunur, son görüntü ${list[0].date}`;
 }
-return { mount, parseRing, parseHistory, measure, probe };
+return { mount, parseRing, parseHistory, measure, probe, indexName: k => INDICES[k].name, indexKeys: () => Object.keys(INDICES) };
 })();

@@ -261,3 +261,5 @@ table.years{width:100%;border-collapse:collapse;font-size:13px;font-variant-nume
 .phead[data-page=about]{--h1:#46705a;--h2:#1f3d2e}.phead[data-page=system]{--h1:#3a6ea5;--h2:#1d3f66}
 .checks{list-style:none;padding:0;margin:0}.checks li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.checks li i{font-style:normal;font-weight:700;width:18px;flex:none;color:var(--mut)}.checks li span{min-width:0}.checks b{display:block}.checks small{color:var(--mut);overflow-wrap:anywhere}.checks li.yes i{color:var(--accent)}.checks li.no i,.checks li.no small{color:var(--bad)}
 .plainlist{padding-left:18px;margin:0}.plainlist li{margin:8px 0}
+.peyk .scale span{white-space:nowrap}.peyk td button{width:auto;min-height:38px;padding:6px 10px;margin:0}
+.peyk .stats div b{color:var(--ink)!important}

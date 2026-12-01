@@ -542,8 +542,10 @@ function fieldReport(f) {
   const mine = rows => rows.filter(x => x.field === f.name).sort((a, b) => a.date.localeCompare(b.date));
   const notes = mine(db.notes), soil = mine(db.soil).pop();
   const total = key => fmt(notes.reduce((a, n) => a + (+n[key] || 0), 0));
-  const ring = PEYK.parseRing(f.ring), ndvi = PEYK.parseHistory(f.ndvi).pop();
-  const sat = [ring ? `Nişanlanmış sərhəd: təxminən ${fmt3(PEYK.measure(ring).area / 1e4)} ha (kadastr ölçməsi deyil)` : '', ndvi ? `Son hesablanmış NDVI (görüntü ${ndvi.date}): orta ${fmt3(ndvi.mean)}. Diaqnoz deyil.` : ''].filter(Boolean);
+  const ring = PEYK.parseRing(f.ring), history = PEYK.parseHistory(f.ndvi);
+  // hər göstəricinin ən son nəticəsi
+  const latest = PEYK.indexKeys().map(k => history.filter(h => h.ix === k).pop()).filter(Boolean);
+  const sat = [ring ? `Nişanlanmış sərhəd: təxminən ${fmt3(PEYK.measure(ring).area / 1e4)} ha (kadastr ölçməsi deyil)` : '', ...latest.map(h => `Son hesablanmış ${PEYK.indexName(h.ix)} (görüntü ${h.date}): orta ${fmt3(h.mean)}. Diaqnoz deyil.`)].filter(Boolean);
   return [`AQROBİLGİ · SAHƏ HESABATI (${today()})`, `Sahə: ${f.name}`, `Bitki: ${f.crop}${f.variety ? ', sort: ' + f.variety : ''}${f.rootstock ? ', calaqaltı: ' + f.rootstock : ''}`,
     `Ölçü: ${f.area} ha${f.trees ? ', ağac: ' + f.trees : ''}`, ...sat, `Cəmi xərc: ${total('cost')} AZN`, `Yığılan məhsul: ${total('qty')} kq`, `Satış gəliri: ${total('income')} AZN`,
     soil ? `Son torpaq analizi (${soil.date}): pH ${soil.ph}; EC ${soil.ec || '-'}; N ${soil.n || '-'}, P ${soil.p || '-'}, K ${soil.k || '-'} ${soil.unit || ''}` : 'Torpaq analizi: yoxdur',
@@ -583,9 +585,9 @@ const peykBridge = {
     return record.id;
   },
   async removeBoundary(id) { const f = fieldById(id); if (f) await putField(clean('fields', { ...f, ring: '', ndvi: '', updatedAt: Date.now() })); },
-  async history(id, entry) {
+  async history(id, entries) {
     const f = fieldById(id); if (!f) return;
-    const list = [...PEYK.parseHistory(f.ndvi).filter(h => h.date !== entry.date), entry].sort((a, b) => a.date.localeCompare(b.date)).slice(-150);
+    const list = [...PEYK.parseHistory(f.ndvi).filter(h => !entries.some(n => n.date === h.date && n.ix === h.ix)), ...entries].sort((a, b) => a.date.localeCompare(b.date)).slice(-480);
     await putField(clean('fields', { ...f, ndvi: JSON.stringify(list), updatedAt: Date.now() }));
   },
   async journal(name, text) {

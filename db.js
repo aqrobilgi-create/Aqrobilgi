@@ -16,7 +16,7 @@ const SCHEMA = {
 const STORES = Object.keys(SCHEMA);
 const newId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 // Foto sıxılmış mətn kimi saxlanır, ona görə limiti böyükdür
-const limitFor = (store, k) => store === 'fields' && (k === 'ring' || k === 'ndvi') ? 40000 : store === 'photos' && k === 'data' ? 1500000 : (store === 'diags' || store === 'treelog') && k === 'text' ? 20000 : 2000;
+const limitFor = (store, k) => store === 'fields' && k === 'ndvi' ? 200000 : store === 'fields' && k === 'ring' ? 40000 : store === 'photos' && k === 'data' ? 1500000 : (store === 'diags' || store === 'treelog') && k === 'text' ? 20000 : 2000;
 // Yalnız tanınan sahələri mətn kimi saxlayır
 function clean(store, x) {
   if (!x || typeof x !== 'object' || Array.isArray(x)) throw new Error('bad record');
