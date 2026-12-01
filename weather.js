@@ -1,5 +1,18 @@
 // Hava: MET Norway Locationforecast (CC BY 4.0)
-const PLACES = [['Bakı',40.41,49.87],['Gəncə',40.68,46.36],['Quba',41.36,48.51],['Şamaxı',40.63,48.64],['Lənkəran',38.75,48.85],['Şəki',41.19,47.17],['Sabirabad',40.01,48.48],['Göyçay',40.65,47.74],['Zaqatala',41.63,46.64],['Naxçıvan',39.21,45.41]];
+// Yerə ən yaxın tanış rayon mərkəzi (yalnız adlandırmaq üçün, 25 km daxilində)
+function nearPlace(lat, lon, list) {
+  let best = null;
+  for (const [name, a, b] of list) { const km = Math.hypot((lat - a) * 111, (lon - b) * 111 * Math.cos(lat * Math.PI / 180)); if (!best || km < best[1]) best = [name, km]; }
+  return best && best[1] <= 25 ? best[0] : '';
+}
+// Hazırkı saat üçün model dəyəri və yaxın saatların yağıntısı
+function nowWeather(series, now) {
+  const at = series.filter(x => Date.parse(x.time) <= now + 1800000).pop() || series[0];
+  if (!at || Math.abs(Date.parse(at.time) - now) > 3 * 3600000) return null;
+  const d = at.data.instant.details, next = at.data.next_1_hours || at.data.next_6_hours;
+  return { temp: d.air_temperature, wind: d.wind_speed, humidity: d.relative_humidity, code: (next && next.summary && next.summary.symbol_code) || '' };
+}
+const PLACES = [['Xaçmaz',41.46,48.81],['Şabran',41.22,49.0],['Bakı',40.41,49.87],['Gəncə',40.68,46.36],['Quba',41.36,48.51],['Şamaxı',40.63,48.64],['Lənkəran',38.75,48.85],['Şəki',41.19,47.17],['Sabirabad',40.01,48.48],['Göyçay',40.65,47.74],['Zaqatala',41.63,46.64],['Naxçıvan',39.21,45.41]];
 function parseCoords(text) {
   const m = String(text || '').trim().match(/^(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)$/);
   if (!m) return null;
@@ -42,4 +55,4 @@ function dayWarnings(d) {
 function weatherIcon(code) {
   return code.includes('thunder') ? '⛈️' : code.includes('snow') || code.includes('sleet') ? '🌨️' : code.includes('rain') ? '🌧️' : code.includes('fog') ? '🌫️' : code.startsWith('partlycloudy') || code.startsWith('fair') ? '⛅' : code.startsWith('clearsky') ? '☀️' : '☁️';
 }
-if (typeof module !== 'undefined') module.exports = { parseCoords, dailyForecast, dayWarnings, weatherIcon };
+if (typeof module !== 'undefined') module.exports = { parseCoords, dailyForecast, dayWarnings, weatherIcon, nearPlace, nowWeather };

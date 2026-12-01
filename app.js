@@ -225,7 +225,7 @@ const ICONS = {
   stock:'<path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/>',
   guide:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.500l-2 5-5 2 2-5z"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>',
-  settings:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>',
+  settings:'<circle cx="12" cy="12" r="3.200"/><path d="M12 2.500l1.600 2.700 3.100-.600.600 3.100 2.700 1.600-1.600 2.700 1.600 2.700-2.700 1.600-.600 3.100-3.100-.600L12 21.500l-1.600-2.700-3.100.600-.600-3.100L4 14.700 5.600 12 4 9.300l2.700-1.600.6-3.100 3.100.600z"/>',
   weather:'<circle cx="8" cy="8" r="3"/><path d="M8 2v1M2 8h1M3.800 3.800l.700.700M12.200 3.800l-.700.700M10 20h8a3.500 3.500 0 0 0 0-7 5 5 0 0 0-9.500 1A3 3 0 0 0 10 20z"/>',
   tasks:'<path d="M4 6l2 2 3-4M4 13l2 2 3-4M4 20l2 1 3-3M12 6h8M12 13h8M12 20h8"/>',
   field:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',
@@ -477,6 +477,74 @@ async function getForecast(lat, lon) {
     throw e;
   }
 }
+// ---------- ana səhifədə avtomatik hava ----------
+const WXKEY = 'aqro-weather-home';
+// mode: '' hələ seçilməyib, 'gps', 'place', 'off'
+const homeWeather = () => { const c = readStore(WXKEY); return ['gps', 'place', 'off'].includes(c.mode) ? c : { mode: '' }; };
+const validPlace = p => Array.isArray(p) && typeof p[0] === 'string' && Number.isFinite(p[1]) && Number.isFinite(p[2]) && Math.abs(p[1]) <= 90 && Math.abs(p[2]) <= 180;
+const placeFromGps = pos => {
+  // təxminən 1 km-ə yuvarlaqlaşdırılır: proqnoz üçün kifayətdir və dəqiq ünvan göndərilmir
+  const lat = +pos.coords.latitude.toFixed(2), lon = +pos.coords.longitude.toFixed(2), near = nearPlace(lat, lon, PLACES);
+  return [near ? `Olduğunuz yer (${near} yaxınlığı)` : `Olduğunuz yer (${lat}, ${lon})`, lat, lon];
+};
+const gpsPosition = () => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: false, timeout: 12000, maximumAge: 600000 }) : no(new Error('nogps')));
+async function gpsAllowed() {
+  try { return (await navigator.permissions.query({ name: 'geolocation' })).state; } catch (e) { return 'unknown'; }
+}
+let homeRun = 0, homeAsked = 0;
+function weatherCard() {
+  const c = homeWeather();
+  if (c.mode === 'off') return '';
+  if (!WEB) return `<a class="line gap" href="#weather"><i>${svg('weather')}</i><span><b>${L('Hava proqnozu', 'Прогноз погоды')}</b><small>${L('Avtomatik hava veb versiyada görünür', 'Автопрогноз работает в веб-версии')}</small></span><em>›</em></a>`;
+  return `<div id="homewx" class="homewx"><div class="wxbox"><b>${L('Hava proqnozu', 'Прогноз погоды')}</b><p>${L('Yüklənir...', 'Загрузка...')}</p></div></div>`;
+}
+const wxMessage = (title, text, button) => `<div class="wxbox"><b>${title}</b><p>${text}</p>${button ? '<button type="button" id="wxgps">📍 Yerimə görə göstər</button>' : ''}<a href="#settings">Yeri ayarlarda seç</a></div>`;
+async function fillHomeWeather(askNow) {
+  const box = document.getElementById('homewx'), run = ++homeRun;
+  if (!box) return;
+  const live = () => run === homeRun && box.isConnected;
+  const set = html => { box.innerHTML = html; const b = box.querySelector('#wxgps'); if (b) b.onclick = () => fillHomeWeather(true); };
+  const c = homeWeather();
+  let place = c.mode === 'place' && validPlace(c.place) ? c.place : null, old = '';
+  if (!place) {
+    const permission = askNow ? 'granted' : await gpsAllowed();
+    if (!live()) return;
+    // icazə pəncərəsi yalnız düyməyə basanda açılır; icazə verildikdən sonra hər şey avtomatikdir
+    if (askNow || permission === 'granted' || (permission === 'unknown' && c.mode === 'gps' && Date.now() - homeAsked > 600000)) {
+      homeAsked = Date.now();
+      try {
+        place = placeFromGps(await gpsPosition());
+        writeStore(WXKEY, { mode: 'gps', place });
+      } catch (e) {
+        if (!live()) return;
+        if (validPlace(c.place)) { place = c.place; old = 'Yeriniz indi təyin olunmadı. Son bilinən yer göstərilir.'; }
+        else return set(wxMessage('Yeriniz təyin olunmadı', e.code === 1 ? 'Brauzer ayarlarında bu sayta yer icazəsi verin.' : 'GPS-i yandırıb yenidən cəhd edin.', true));
+      }
+      if (!live()) return;
+    } else if (c.mode === 'gps' && validPlace(c.place)) { place = c.place; old = 'Son bilinən yer göstərilir.'; }
+    else return set(wxMessage('Hava proqnozu', permission === 'denied' ? 'Yer icazəsi bağlıdır. Brauzer ayarlarından açın və ya yeri özünüz seçin.' : 'Yerinizə bir dəfə icazə verin, sonra hava hər açılışda avtomatik görünəcək.', true));
+  }
+  try {
+    const [name, lat, lon] = place, f = await getForecast(lat, lon);
+    if (!live()) return;
+    const days = dailyForecast(f.series.filter(x => Date.parse(x.time) >= Date.now() - 3600000)).slice(0, 4);
+    if (!days.length) throw new Error('empty');
+    const now = nowWeather(f.series, Date.now()), first = days[0], alerts = [...new Set(days.slice(0, 2).flatMap(d => dayWarnings(d)))].slice(0, 3);
+    const dayName = d => ['B.', 'B.e.', 'Ç.a.', 'Ç.', 'C.a.', 'C.', 'Ş.'][new Date(d + 'T12:00:00').getDay()];
+    set(`<a class="wxcard" href="#weather">
+      <span class="wxplace">📍 ${esc(name)}</span>
+      <span class="wxnow"><i>${weatherIcon(now ? now.code : first.code)}</i><b>${now ? Math.round(now.temp) + '°' : Math.round(first.max) + '°'}</b><span>${now ? `Külək ${fmt(now.wind)} m/s · rütubət ${Math.round(now.humidity)}%` : 'Hazırkı saat üçün məlumat yoxdur'}<br>${first.date === today() ? 'Bu gün qalan saatlar' : esc(first.date)}: ${Math.round(first.min)}°…${Math.round(first.max)}°, yağıntı ${fmt(first.rain)} mm</span></span>
+      <span class="wxdays">${days.slice(1).map(d => `<span><small>${dayName(d.date)}</small><i>${weatherIcon(d.code)}</i><b>${Math.round(d.max)}° <small>${Math.round(d.min)}°</small></b></span>`).join('')}</span>
+      ${alerts.map(t => `<span class="wxalert">⚠ ${t}</span>`).join('')}
+    </a>
+    ${f.stale || old ? `<p class="warn">${f.stale ? 'Yeni proqnoz alınmadı, köhnə məlumat göstərilir. ' : ''}${old}</p>` : ''}
+    <p class="muted wxsource">Model proqnozudur, faktiki hava fərqlənə bilər. Yüklənib: ${esc(new Date(f.at).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))} · <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>`);
+  } catch (e) {
+    if (live()) { set('<div class="wxbox"><b>Proqnoz alınmadı</b><p>İnterneti yoxlayın.</p><button type="button" id="wxretry">Yenidən cəhd et</button></div>'); box.querySelector('#wxretry').onclick = () => fillHomeWeather(false); }
+  }
+}
+// tətbiqə qayıdanda ana səhifədəki hava yenilənir
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') fillHomeWeather(false); });
 async function showForecast(place) {
   const box = document.getElementById('forecast'), run = ++weatherRun;
   if (!box) return;
@@ -617,6 +685,7 @@ const pages = {
       : `<a class="today" href="${db.fields.length ? '#calendar' : '#fields'}"><i>${svg(db.fields.length ? 'calendar' : 'fields')}</i><span><small>${L('Başlayaq', 'Начнём')}</small><b>${db.fields.length ? L('Suvarma planı yaradın', 'Создайте план полива') : L('İlk sahənizi əlavə edin', 'Добавьте первый участок')}</b><small>${db.fields.length ? L('Tarixləri bir dəfəyə planlaşdırın', 'Запланируйте все даты сразу') : L('Hektar, bitki və sort', 'Гектары, культура и сорт')}</small></span><em>›</em></a>`;
     const last = db.notes.slice(-3).reverse();
     view.innerHTML = `<div class="hello"><small>${new Date().getDate()} ${L(month, monthRu)}</small><h1 class="plain">${hello}${readStore('aqro-settings').name ? ', ' + esc(readStore('aqro-settings').name) : ''} 👋</h1></div>
+    ${weatherCard()}
     <a class="searchbar" href="#search">${svg('search')}<span>${L('Sahə, qeyd və ya alət axtar', 'Поиск участков, записей, разделов')}</span></a>
     <section class="hero"><svg class="land" viewBox="0 0 400 160" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle class="halo" cx="326" cy="42" r="34" fill="#ffd84d" opacity=".28"/><circle cx="326" cy="42" r="21" fill="#ffd84d"/><g transform="translate(235 38) scale(0.9)"><path class="cloud" d="M8 20a10 10 0 0 1 2-19 15 15 0 0 1 28-1 11 11 0 0 1 6 20z" fill="#fff" opacity=".85"/></g><g transform="translate(130 48) scale(0.6)"><path class="cloud two" d="M8 20a10 10 0 0 1 2-19 15 15 0 0 1 28-1 11 11 0 0 1 6 20z" fill="#fff" opacity=".85"/></g><path d="M0 104Q90 58 190 94T400 78V160H0Z" fill="#59c26a"/><path d="M0 124Q130 86 250 118T400 112V160H0Z" fill="#2f9a50"/><path d="M0 144Q120 114 230 136T400 134V160H0Z" fill="#1d7540"/><g class="furrow" fill="none" stroke="#d8f77a" stroke-width="2.5" stroke-dasharray="7 9" opacity=".75"><path d="M205 133Q160 145 70 162M220 135Q200 148 165 162M236 136Q240 150 250 162M252 135Q285 148 335 162"/></g><g transform="translate(34 136) scale(1)"><g class="sway" style="animation-delay:-0s"><path d="M0 0V-26" stroke="#c8f7a8" stroke-width="3" fill="none"/><path d="M0-14C-14-14-18-24-18-29C-6-29 0-23 0-14ZM0-22C0-34 9-39 19-39C19-28 11-22 0-22Z" fill="#a6ec6e"/></g></g><g transform="translate(62 142) scale(0.7)"><g class="sway" style="animation-delay:-1.2s"><path d="M0 0V-26" stroke="#c8f7a8" stroke-width="3" fill="none"/><path d="M0-14C-14-14-18-24-18-29C-6-29 0-23 0-14ZM0-22C0-34 9-39 19-39C19-28 11-22 0-22Z" fill="#a6ec6e"/></g></g><g transform="translate(366 138) scale(0.95)"><g class="sway" style="animation-delay:-0.6s"><path d="M0 0V-26" stroke="#c8f7a8" stroke-width="3" fill="none"/><path d="M0-14C-14-14-18-24-18-29C-6-29 0-23 0-14ZM0-22C0-34 9-39 19-39C19-28 11-22 0-22Z" fill="#a6ec6e"/></g></g><g transform="translate(338 134) scale(0.65)"><g class="sway" style="animation-delay:-1.8s"><path d="M0 0V-26" stroke="#c8f7a8" stroke-width="3" fill="none"/><path d="M0-14C-14-14-18-24-18-29C-6-29 0-23 0-14ZM0-22C0-34 9-39 19-39C19-28 11-22 0-22Z" fill="#a6ec6e"/></g></g></svg><div class="htext"><p>Aqrobilgi</p><h2>${L('Təsərrüfatınız ovcunuzun içində', 'Ваше хозяйство на ладони')}</h2></div></section>
     <div class="stats"><a href="#fields"><b>${db.fields.length}</b><span>${L('Sahə', 'Участки')}</span></a><a href="#fields"><b>${fmt(db.fields.reduce((s, f) => s + (+f.area || 0), 0))}</b><span>${L('Hektar', 'Гектары')}</span></a><a href="#calendar"><b>${open.length}</b><span>${L('Açıq plan', 'Планы')}</span></a></div>
@@ -629,7 +698,6 @@ const pages = {
     ${head(L('Bugünkü işlər', 'Дела на сегодня'), 'tasks', L('Hamısı', 'Все'))}
     ${dueTasks().length ? '<div class="lines">' + dueTasks().slice(0, 4).map(taskRow).join('') + '</div>' : `<a class="line" href="#tasks"><i>${svg('tasks')}</i><span><b>${L('Bu gün üçün iş yoxdur', 'На сегодня дел нет')}</b><small>${L('Tapşırıq əlavə edin', 'Добавьте задачу')}</small></span><em>›</em></a>`}
     <a class="line gap" href="#month"><i>${svg('month')}</i><span><b>${L('İş təqvimi', 'Календарь работ')}</b><small>${L('Aya bir baxışda', 'Весь месяц сразу')}</small></span><em>›</em></a>
-    <a class="line gap" href="#weather"><i>${svg('weather')}</i><span><b>${L('Hava proqnozu', 'Прогноз погоды')}</b><small>${L('Yağıntı, külək, şaxta riski', 'Осадки, ветер, риск заморозков')}</small></span><em>›</em></a>
     ${head(L('Süni intellekt', 'Искусственный интеллект'))}
     <div class="ai-cards"><a class="ai-card violet" href="#ai">${ART.chat}<b>${L('AI Aqronom', 'AI Агроном')}</b><small>${L('Sualınızı yazın', 'Задайте вопрос')}</small></a><a class="ai-card coral" href="#diag">${ART.scan}<b>${L('Foto diaqnoz', 'Фотодиагностика')}</b><small>${L('Bitkini yoxlayın', 'Проверьте растение')}</small></a></div>
     ${readStore('aqro-settings').simple ? '' : `
@@ -639,6 +707,7 @@ const pages = {
     <div class="lines">${['fields', 'peyk', 'orchard', 'notes', 'stock', 'reports', 'academy'].map(row).join('')}</div>
     `}
     ${last.length ? head(L('Son qeydlər', 'Последние записи'), 'notes', L('Jurnal', 'Журнал')) + '<div class="lines">' + last.map(n => `<a class="line" href="#notes"><i>${svg('notes')}</i><span><b>${esc(n.type)} · ${esc(n.field)}</b><small>${esc(n.date)} · ${esc(n.text)}</small></span></a>`).join('') + '</div>' : ''}`;
+    fillHomeWeather(false);
     const snooze = document.getElementById('snooze');
     if (snooze) snooze.onclick = () => { writeStore('aqro-backup', { ...readStore('aqro-backup'), snooze: Date.now() + 3 * 864e5 }); snooze.parentElement.remove(); };
     const hide = document.getElementById('hideguide');
@@ -683,7 +752,9 @@ const pages = {
   },
   weather() {
     view.innerHTML = '<h1>Hava proqnozu</h1><p class="muted">Rayonu və ya GPS-i qeyd olunmuş sahəni seçin. Veb versiyada seçilən koordinat MET Norway xidmətinə göndərilir.</p>';
-    const options = [...db.fields.map(f => [f.name, parseCoords(f.gps)]).filter(x => x[1]).map(x => [x[0], ...x[1]]), ...PLACES];
+    const home = homeWeather(), mine = home.mode !== 'off' && validPlace(home.place) ? home.place : null;
+    const options = [...(home.mode === 'gps' && mine ? [mine] : []), ...db.fields.map(f => [f.name, parseCoords(f.gps)]).filter(x => x[1]).map(x => [x[0], ...x[1]]), ...PLACES];
+    if (!weatherPlace && mine) weatherPlace = mine;
     view.insertAdjacentHTML('beforeend', form(sel('place', 'Yer', options.map(x => x[0])) + '<label>və ya koordinat (enlik, uzunluq)<input name="coords" placeholder="40.4100, 49.8700"></label>', 'Proqnozu göstər') + '<div id="forecast"></div>');
     if (weatherPlace) { const i = options.findIndex(x => x[0] === weatherPlace[0]); if (i >= 0) view.querySelector('[name=place]').value = i; }
     onSubmit(v => {
@@ -774,8 +845,20 @@ const pages = {
   },
   settings() {
     const c = readStore('aqro-settings');
-    view.innerHTML = '<h1>Profil və ayarlar</h1><p class="muted">Bu, hesab deyil. Ayarlar yalnız bu brauzerdə saxlanır.</p>' +
+    view.innerHTML = '<h1>Ayarlar</h1><p class="muted">Bu, hesab deyil. Ayarlar yalnız bu brauzerdə saxlanır.</p>' +
       form('<label>Adınız (salamlamada görünəcək)<input name="name" maxlength="30" autocomplete="off"></label><label>Görünüş<select name="theme"><option value="">Avtomatik</option><option value="light">Açıq</option><option value="dark">Tünd</option></select></label><label class="check"><input type="checkbox" name="big"> Böyük yazı</label><label>Dil / Язык<select name="lang"><option value="az">Azərbaycan</option><option value="ru">Русский (частично)</option></select></label><p class="muted">Rus dili menyu, əsas səhifə, sahələr, jurnal və tapşırıqlar üçündür. Digər səhifələr azərbaycancadır.</p>', 'Yadda saxla');
+    const wx = homeWeather(), towns = PLACES.map(p => p[0]);
+    const withGps = db.fields.map(x => [x.name, parseCoords(x.gps)]).filter(x => x[1]).map(x => [x[0], ...x[1]]);
+    const spots = [...withGps, ...PLACES], current = wx.mode === 'place' && validPlace(wx.place) ? spots.findIndex(p => p[0] === wx.place[0]) : -1;
+    view.insertAdjacentHTML('beforeend', `<div class="card"><h2>Ana səhifədə hava</h2><label>Hansı yerin havası?<select id="wxmode"><option value="auto">Avtomatik: olduğum yer (GPS)</option>${spots.map((p, i) => `<option value="${i}">${esc(p[0])}${i < withGps.length ? ' (sahəm)' : ''}</option>`).join('')}<option value="off">Göstərmə</option></select></label><p class="muted">Avtomatik rejimdə yeriniz təxminən 1 km dəqiqliklə yuvarlaqlaşdırılıb MET Norway xidmətinə göndərilir.</p></div>
+      <div class="lines">${[['shortcuts', 'Qısayollar', 'Ana səhifəni özünüzə uyğunlaşdırın'], ['data', 'Ehtiyat nüsxə', 'Məlumatları saxla və bərpa et'], ['system', 'Sistem yoxlaması', 'Telefonda nə işləyir'], ['about', 'Haqqında və məxfilik', 'Versiya və mənbələr']].map(([page, title, text]) => `<a class="line" href="#${page}"><i>${svg(page)}</i><span><b>${title}</b><small>${text}</small></span><em>›</em></a>`).join('')}</div>`);
+    const mode = document.getElementById('wxmode');
+    mode.value = wx.mode === 'off' ? 'off' : current >= 0 ? String(current) : 'auto';
+    mode.onchange = () => {
+      const old = homeWeather();
+      const next = mode.value === 'off' ? { mode: 'off' } : mode.value === 'auto' ? { mode: old.mode === 'gps' ? 'gps' : '', place: old.mode === 'gps' ? old.place : undefined } : { mode: 'place', place: spots[+mode.value] };
+      toast(writeStore(WXKEY, next) ? 'Saxlanıldı' : 'Saxlamaq alınmadı.');
+    };
     const f = view.querySelector('form');
     f.elements.name.value = c.name || ''; f.elements.theme.value = c.theme || ''; f.elements.big.checked = !!c.big; f.elements.lang.value = c.lang === 'ru' ? 'ru' : 'az';
     onSubmit(v => {
@@ -1178,7 +1261,7 @@ view.addEventListener('click', async e => {
   }
   catch (x) { toast('Silmək alınmadı.'); }
 });
-const GROUP = { about: 'data', system: 'data', peyk: 'farm', orchard: 'farm', passport: 'orchard', convert: 'tools', shortcuts: 'farm', month: 'farm', stock: 'farm', guide: 'farm', fert: 'tools', water: 'tools', trees: 'tools', micro: 'tools', foliar: 'tools', fertigation: 'tools', drip: 'tools', compat: 'tools', calendar: 'tools', fields: 'farm', notes: 'farm', soil: 'farm', plants: 'farm', settings: 'farm', tasks: 'farm', field: 'farm', academy: 'farm', reports: 'farm', diags: 'farm', diag: 'ai' };
+const GROUP = { about: 'data', system: 'data', peyk: 'farm', orchard: 'farm', passport: 'orchard', convert: 'tools', shortcuts: 'farm', month: 'farm', stock: 'farm', guide: 'farm', fert: 'tools', water: 'tools', trees: 'tools', micro: 'tools', foliar: 'tools', fertigation: 'tools', drip: 'tools', compat: 'tools', calendar: 'tools', fields: 'farm', notes: 'farm', soil: 'farm', plants: 'farm', tasks: 'farm', field: 'farm', academy: 'farm', reports: 'farm', diags: 'farm', diag: 'ai' };
 // Bölmənin rəngli başlıq kartı
 Object.assign(pages, ORCHARD_PAGES);
 Object.assign(pages, FINAL_PAGES);

@@ -1,4 +1,12 @@
-AQROBİLGİ DIGITAL GLOBAL — veb versiya 2.1
+AQROBİLGİ DIGITAL GLOBAL — veb versiya 2.2
+
+2.2-DƏ YENİ
+1. Yeni tətbiq ikonu. Quraşdırılmış tətbiqdə köhnə ikon bir müddət qala bilər.
+2. Başlıqda ayrıca Ayarlar düyməsi.
+3. Ana səhifədə avtomatik hava (MET Norway, model proqnozudur).
+4. Daim açıq, sürüşdürülən peyk xəritəsi. Fon: Sentinel-2 cloudless 2016
+   (EOX, CC BY 4.0), təxminən 10 m. Canlı və ya təzə görüntü deyil.
+5. Xəritə üçün tam ekran rejimi, "mənim yerim" və nişanlama düymələri.
 
 A) İNTERNETƏ YERLƏŞDİRMƏ (GitHub Pages, açıq anbar üçün pulsuz)
 Qeyd: bu addımlar GitHub-ın rəsmi təlimatına əsaslanır, amma telefondan

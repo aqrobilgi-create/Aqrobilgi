@@ -238,6 +238,11 @@ function validRing(r) { return Array.isArray(r) && r.length >= 3 && r.length <= 
 function parseRing(text) { try { const r = JSON.parse(text); return validRing(r) ? r.map(p => [p[0], p[1]]) : null; } catch (e) { return null; } }
 function parseHistory(text) { try { return JSON.parse(text).filter(h => h && /^\d{4}-\d\d-\d\d$/.test(h.date) && ['mean', 'min', 'max', 'share'].every(k => Number.isFinite(h[k])) && (h.ix === undefined || Object.hasOwn(INDICES, h.ix))).map(h => ({ ix: h.ix || 'ndvi', date: h.date, scene: String(h.scene || '').slice(0, 80), mean: h.mean, min: h.min, max: h.max, share: h.share })).slice(-480); } catch (e) { return []; } }
 const MARKUP = `
+  <div class="mapbox" id="pk-mapbox"><canvas id="pk-map" aria-label="Peyk xəritəsi"></canvas>
+    <div class="zoom"><button type="button" id="pk-full" aria-label="Tam ekran">⛶</button><button type="button" id="pk-zin" aria-label="Yaxınlaşdır">+</button><button type="button" id="pk-zout" aria-label="Uzaqlaşdır">−</button><button type="button" class="net" id="pk-locate" aria-label="Mənim yerim">◎</button><button type="button" class="net" id="pk-mapdraw" aria-label="Sahəni nişanla" aria-pressed="false">✎</button></div>
+    <p class="credit net"><a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless – s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017)</p></div>
+  <p class="muted net" id="pk-layer"></p>
+  <button type="button" class="net" id="pk-reload">Tarixli şəkli bu yer üçün yüklə</button>
   <section class="card net">
     <h2>1. Yeri tapın</h2>
     <div class="buttons"><button type="button" data-region="xacmaz">Xaçmaz</button><button type="button" data-region="sabran">Şabran</button><button type="button" id="pk-here">📍 Mənim yerim</button></div>
@@ -247,9 +252,7 @@ const MARKUP = `
     <button type="button" id="pk-search" class="main">🛰 Peyk görüntüsünü gətir</button>
     <div id="pk-scenebox" hidden><label>Görüntünün tarixi<select id="pk-scene"></select></label></div>
   </section>
-  <p class="status" id="pk-status" role="status">Rayonu seçin.</p>
-  <div class="mapbox"><canvas id="pk-map" aria-label="Peyk xəritəsi"></canvas><div class="zoom"><button type="button" id="pk-zin" aria-label="Yaxınlaşdır">+</button><button type="button" id="pk-zout" aria-label="Uzaqlaşdır">−</button></div></div>
-  <button type="button" class="net" id="pk-reload">Şəkli bu yer üçün yenidən yüklə</button>
+  <p class="status" id="pk-status" role="status">Xəritəni barmağınızla sürüşdürün, iki barmaqla böyüdün.</p>
   <section class="card">
     <h2>2. Sahəni nişanlayın və ölçün</h2>
     <div class="buttons"><button type="button" class="net" id="pk-draw">✎ Sahəni nişanla</button><button type="button" id="pk-undo">↶ Geri al</button><button type="button" id="pk-clear">Təmizlə</button></div>
@@ -273,13 +276,21 @@ const MARKUP = `
   <section class="card net"><h2>Bağlantı yoxlaması</h2><p class="muted">Real peyk xidmətlərinin sizin telefonda işləyib-işləmədiyini yoxlayır.</p><button type="button" id="pk-selftest">Yoxlamanı başlat</button><ul id="pk-testlog"></ul></section>
   <p class="muted net">Peyk xidməti pulsuzdur və açar tələb etmir, amma fasiləsiz işinə zəmanət verilmir. Axtarış zamanı seçdiyiniz yerin koordinatları və ya sahə sərhədi peyk kataloqu xidmətinə göndərilir.</p>
 `;
+const TILES = new Map(), MAX_TILE_ZOOM = 14, MAX_MPP = 1200, VIEWKEY = 'aqro-mapview';
+const tileUrl = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/${z}/${y}/${x}.jpg`;
+const mercator = ([lon, lat], z) => { const r = Math.max(-85, Math.min(85, lat)) * Math.PI / 180; return [(lon + 180) / 360 * 2 ** z, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z]; };
+const unmercator = ([x, y], z) => [x / 2 ** z * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * y / 2 ** z))) * 180 / Math.PI];
+function savedView() {
+  try { const v = JSON.parse(localStorage.getItem(VIEWKEY)); return Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) && Math.abs(v[0]) <= 179 && Math.abs(v[1]) <= 80 && v[2] >= 0.8 && v[2] <= MAX_MPP ? v : null; } catch (e) { return null; }
+}
 function mount(root, bridge, online, focusId) {
 root.innerHTML = MARKUP;
 root.classList.toggle('local', !online);
 const $ = id => root.querySelector('#pk-' + id);
 const num = (v, d = 2) => v.toLocaleString('az', { maximumFractionDigits: d });
 const REGIONS = { xacmaz: [48.8060, 41.4630], sabran: [48.9950, 41.2150] };
-const state = { center: REGIONS.xacmaz, crs: utmCrs(...REGIONS.xacmaz), mpp: 6, ring: [], drawing: false, scenes: [], scene: null, base: null, ndvi: null, overlay: null, opacity: 0.85, fieldId: '', busy: 0, calc: 0 };
+const saved = savedView(), start = online && saved ? [saved[0], saved[1]] : REGIONS.xacmaz;
+const state = { center: start, crs: utmCrs(...start), mpp: online && saved ? saved[2] : 6, ring: [], drawing: false, scenes: [], scene: null, base: null, ndvi: null, overlay: null, opacity: 0.85, fieldId: '', busy: 0, calc: 0 };
 function validRing(r) { return Array.isArray(r) && r.length >= 3 && r.length <= 500 && r.every(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 84); }
 let fields = bridge.list();
 function note(text, bad) { const el = $('status'); el.textContent = text; el.className = bad ? 'bad' : ''; }
@@ -294,11 +305,67 @@ function layer(img) {
   const c = toUTM(state.center, state.crs);
   ctx.drawImage(img.canvas, canvas.clientWidth / 2 + (img.corner[0] - c[0]) / state.mpp, canvas.clientHeight / 2 - (img.corner[1] - c[1]) / state.mpp, img.canvas.width * img.res[0] / state.mpp, img.canvas.height * img.res[1] / state.mpp);
 }
+// ---------- daimi peyk fonu: Web Mercator plitələri UTM kətanına köçürülür ----------
+let queued = 0;
+const redraw = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; if (canvas.isConnected) draw(); }); };
+function tile(z, x, y) {
+  const key = `${z}/${x}/${y}`;
+  let t = TILES.get(key);
+  if (t && t.failed && Date.now() - t.failed > 15000) { TILES.delete(key); t = null; }
+  if (t) { TILES.delete(key); TILES.set(key, t); return t; }
+  t = { img: new Image(), ok: false, failed: 0 };
+  t.img.onload = () => { t.ok = true; TILES.redraw(); };
+  t.img.onerror = () => { t.failed = Date.now(); TILES.redraw(); };
+  t.img.src = tileUrl(z, x, y);
+  TILES.set(key, t);
+  if (TILES.size > 220) TILES.delete(TILES.keys().next().value);
+  return t;
+}
+function drawTiles(W, H, ratio) {
+  if (!online) return;
+  TILES.redraw = redraw;
+  const lat = state.center[1];
+  const z = Math.min(MAX_TILE_ZOOM, Math.max(3, Math.round(Math.log2(156543.03 * Math.cos(lat * Math.PI / 180) / state.mpp))));
+  const corners = [[0, 0], [W / 2, 0], [W, 0], [W, H / 2], [W, H], [W / 2, H], [0, H], [0, H / 2]].map(p => toWorld(...p)).map(p => mercator(p, z));
+  const n = 2 ** z, range = k => { const v = corners.map(p => p[k]); return [Math.max(0, Math.floor(Math.min(...v))), Math.min(n - 1, Math.floor(Math.max(...v)))]; };
+  const [xa, xb] = range(0), [ya, yb] = range(1);
+  if ((xb - xa + 1) * (yb - ya + 1) > 80) return;
+  let wanted = 0, shown = 0, failed = 0;
+  ctx.imageSmoothingEnabled = true;
+  for (let ty = ya; ty <= yb; ty++) for (let tx = xa; tx <= xb; tx++) {
+    wanted++;
+    let t = tile(z, tx, ty), sx = 0, sy = 0, size = 256;
+    if (t.ok) shown++;
+    else {
+      if (t.failed) failed++;
+      // yeni plitə gələnədək artıq yüklənmiş daha kiçik miqyaslısı göstərilir
+      for (let up = 1; up <= 4 && z - up >= 0; up++) {
+        const parent = TILES.get(`${z - up}/${tx >> up}/${ty >> up}`);
+        if (parent && parent.ok) { t = parent; size = 256 / 2 ** up; sx = (tx % 2 ** up) * size; sy = (ty % 2 ** up) * size; break; }
+      }
+    }
+    if (!t.ok) continue;
+    const a = toScreen(unmercator([tx, ty], z)), b = toScreen(unmercator([tx + 1, ty], z)), c = toScreen(unmercator([tx, ty + 1], z));
+    ctx.setTransform(ratio * (b[0] - a[0]) / 256, ratio * (b[1] - a[1]) / 256, ratio * (c[0] - a[0]) / 256, ratio * (c[1] - a[1]) / 256, ratio * a[0], ratio * a[1]);
+    // 0,7 piksellik üst-üstə düşmə plitələr arasında xətt görünməməsi üçündür
+    ctx.drawImage(t.img, sx, sy, size, size, 0, 0, 256.7, 256.7);
+  }
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  canvas.dataset.tiles = `${shown}/${wanted}`; canvas.dataset.zoom = z;
+  if (failed && !shown) { ctx.fillStyle = '#fff'; ctx.font = '14px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Peyk fonu yüklənmir. İnterneti yoxlayın.', W / 2, H / 2); ctx.textAlign = 'left'; }
+}
+function describeLayers() {
+  $('layer').textContent = 'Fon: 2016–2017-ci illərin buludsuz peyk mozaikası (təxminən 10 m), canlı və ya təzə görüntü deyil.' +
+    (state.base && state.scene ? ` Üstündəki kvadrat: ${state.scene.date} tarixli şəkil (təxminən 6×6 km).` : ' Təzə tarixli şəkil üçün aşağıda “Peyk görüntüsünü gətir” basın.');
+}
 function draw() {
   const ratio = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
   if (canvas.width !== Math.round(W * ratio) || canvas.height !== Math.round(H * ratio)) { canvas.width = Math.round(W * ratio); canvas.height = Math.round(H * ratio); }
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.fillStyle = '#18241d'; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingEnabled = false;
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.fillStyle = '#18241d'; ctx.fillRect(0, 0, W, H);
+  drawTiles(W, H, ratio);
+  ctx.imageSmoothingEnabled = false;
   layer(state.base);
+  describeLayers();
   if (state.overlay) { ctx.globalAlpha = state.opacity; layer(state.overlay); ctx.globalAlpha = 1; }
   const pts = state.ring.map(toScreen);
   if (pts.length) {
@@ -312,8 +379,21 @@ function draw() {
   ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(8, H - 34, step / state.mpp + 16, 26); ctx.fillStyle = '#fff'; ctx.fillRect(16, H - 16, step / state.mpp, 3);
   ctx.font = '12px system-ui'; ctx.fillText(step >= 1000 ? step / 1000 + ' km' : step + ' m', 16, H - 21);
 }
-function moveTo(lonlat) { state.center = lonlat; if (!state.base) state.crs = utmCrs(...lonlat); draw(); }
-function zoom(k) { state.mpp = Math.min(60, Math.max(0.8, state.mpp * k)); draw(); }
+function rememberView() { if (online) try { localStorage.setItem(VIEWKEY, JSON.stringify([+state.center[0].toFixed(5), +state.center[1].toFixed(5), +state.mpp.toFixed(2)])); } catch (e) {} }
+function moveTo(lonlat) {
+  state.center = [Math.min(179, Math.max(-179, lonlat[0])), Math.min(80, Math.max(-80, lonlat[1]))];
+  // proyeksiya zonası yalnız uzağa gedəndə dəyişir ki, xəritə sürüşərkən tullanmasın
+  if (!state.base && Math.abs(state.center[0] - (state.crs.zone * 6 - 183)) > 4.5) state.crs = utmCrs(...state.center);
+  draw(); rememberView();
+}
+// at verilibsə, barmaqların altındakı nöqtə yerində qalır
+function zoom(k, at) {
+  const held = at && toWorld(...at);
+  state.mpp = Math.min(MAX_MPP, Math.max(0.8, state.mpp * k));
+  if (!held) { draw(); return rememberView(); }
+  const now = toWorld(...at);
+  moveTo([state.center[0] + held[0] - now[0], state.center[1] + held[1] - now[1]]);
+}
 const pointers = new Map();
 let gesture = null;
 canvas.addEventListener('pointerdown', e => {
@@ -328,7 +408,9 @@ canvas.addEventListener('pointermove', e => {
   pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
   if (pointers.size === 2) {
     const after = [...pointers.values()], d = a => Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]);
-    if (d(after) > 10) zoom(d(before) / d(after));
+    const mid = a => [(a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2], m0 = mid(before), m1 = mid(after);
+    moveTo(toWorld(canvas.clientWidth / 2 - (m1[0] - m0[0]), canvas.clientHeight / 2 - (m1[1] - m0[1])));
+    if (d(after) > 10 && d(before) > 10) zoom(d(before) / d(after), m1);
     return;
   }
   if (!gesture.moved && Math.hypot(e.offsetX - gesture.x, e.offsetY - gesture.y) < 8) { pointers.set(e.pointerId, old); return; }
@@ -341,7 +423,7 @@ function release(e) {
   gesture = null;
 }
 canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
-canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.2 : 1 / 1.2); }, { passive: false });
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.2 : 1 / 1.2, [e.offsetX, e.offsetY]); }, { passive: false });
 
 // ---------- sahə çəkmək və ölçmək ----------
 function changed() { state.ndvi = state.overlay = null; state.calc++; $('result').innerHTML = ''; showSize(); draw(); }
@@ -351,7 +433,7 @@ function addPoint(p) {
   state.ring.push(p); changed();
 }
 function dropImagery() { state.busy++; state.base = state.overlay = state.scene = null; state.scenes = []; $('scenebox').hidden = true; }
-function setDrawing(on) { state.drawing = on; $('draw').classList.toggle('on', on); $('draw').textContent = on ? '✓ Nişanlama açıqdır' : '✎ Sahəni nişanla'; }
+function setDrawing(on) { state.drawing = on; $('draw').classList.toggle('on', on); $('draw').textContent = on ? '✓ Nişanlama açıqdır' : '✎ Sahəni nişanla'; $('mapdraw').classList.toggle('on', on); $('mapdraw').setAttribute('aria-pressed', String(on)); }
 function showSize() {
   delete $('save').dataset.sure; $('save').textContent = 'Yadda saxla';
   const m = measure(state.ring), crossed = selfCrosses(state.ring);
@@ -515,6 +597,18 @@ $('gocoord').onclick = () => {
   dropImagery(); moveTo([+m[2], +m[1]]); findScenes();
 };
 $('zin').onclick = () => zoom(1 / 1.5); $('zout').onclick = () => zoom(1.5);
+function setFull(on) {
+  $('mapbox').classList.toggle('full', on); document.documentElement.classList.toggle('mapfull', on);
+  $('full').textContent = on ? '✕' : '⛶'; $('full').setAttribute('aria-label', on ? 'Tam ekrandan çıx' : 'Tam ekran');
+  draw();
+}
+$('full').onclick = () => setFull(!$('mapbox').classList.contains('full'));
+$('locate').onclick = () => locate(pos => { moveTo([pos.coords.longitude, pos.coords.latitude]); if (state.mpp > 12) { state.mpp = 6; draw(); rememberView(); } note(`Xəritə olduğunuz yerə gətirildi (±${Math.round(pos.coords.accuracy)} m).`); });
+$('mapdraw').onclick = () => { setDrawing(!state.drawing); note(state.drawing ? 'Nişanlama açıqdır: sahənin künclərinə toxunun.' : 'Nişanlama bağlandı.'); };
+const onKey = e => { if (!canvas.isConnected) return removeEventListener('keydown', onKey); if (e.key === 'Escape' && $('mapbox').classList.contains('full')) setFull(false); };
+addEventListener('keydown', onKey);
+const onLeave = () => { document.documentElement.classList.remove('mapfull'); removeEventListener('hashchange', onLeave); };
+addEventListener('hashchange', onLeave);
 
 // ---------- bitki göstəriciləri ----------
 const meaning = v => v < 0.2 ? 'Orta göstərici aşağıdır: açıq torpaq, çox seyrək bitki, yarpaqsız dövr, su və ya zəif vegetasiya ola bilər.' : v < 0.4 ? 'Orta göstərici zəif-orta vegetasiyaya uyğundur. Bağlarda cərgəarası torpaq bu rəqəmi aşağı sala bilər.' : v < 0.6 ? 'Orta göstərici orta sıxlıqda yaşıl örtüyə uyğundur.' : 'Orta göstərici sıx yaşıl örtüyə uyğundur. Alaq və cərgəarası ot da bu rəqəmi artıra bilər.';

@@ -263,3 +263,37 @@ table.years{width:100%;border-collapse:collapse;font-size:13px;font-variant-nume
 .plainlist{padding-left:18px;margin:0}.plainlist li{margin:8px 0}
 .peyk .scale span{white-space:nowrap}.peyk td button{width:auto;min-height:38px;padding:6px 10px;margin:0}
 .peyk .stats div b{color:var(--ink)!important}
+
+/* v2.2: daimi peyk xəritəsi */
+.peyk .mapbox{margin-top:4px}
+.peyk .zoom{display:flex;flex-direction:column;gap:8px}
+.peyk .zoom button{display:block;width:44px;height:44px;margin:0;border-radius:12px;line-height:1}
+.peyk .zoom button.on{background:#14744a!important;color:#fff}
+.peyk .credit{position:absolute;right:0;bottom:0;max-width:62%;margin:0;padding:2px 6px;font-size:9px;line-height:1.25;color:#fff;background:#0009;border-radius:8px 0 18px 0;text-align:right}
+.peyk .credit a{color:#fff}
+.peyk .mapbox.full{position:fixed;inset:0;z-index:30;margin:0;background:#18241d;padding-top:env(safe-area-inset-top,0px)}
+.peyk .mapbox.full #pk-map{height:100%;border-radius:0}
+.peyk .mapbox.full .zoom{top:calc(12px + env(safe-area-inset-top,0px))}
+.peyk .mapbox.full .credit{border-radius:8px 0 0 0}
+html.mapfull,html.mapfull body{overflow:hidden}
+html.mapfull main{zoom:1}
+html.mapfull header,html.mapfull nav{visibility:hidden}
+
+/* v2.2: başlıq, yeni nişan və ana səhifə havası */
+.hright{display:flex;align-items:center;gap:8px}
+header i{width:40px;height:40px;border-radius:13px;background:linear-gradient(140deg,#22c55e,#0f766e 55%,#0b3b32)!important}
+header i svg.logo{width:34px;height:34px;stroke:none;fill:none}
+.logo .st{fill:none;stroke:#fff;stroke-width:34}.logo .lw{fill:#fff}.logo .lg{fill:#bef264}.logo .sun{fill:#fde047}
+#gear{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+#gear svg{width:23px;height:23px}
+.homewx{margin:0 0 14px}
+.wxcard,.wxbox{display:block;padding:16px;border-radius:24px;color:#fff;background:linear-gradient(135deg,#0c5fa8,#0f7f9f);text-decoration:none;box-shadow:var(--shadow)}
+.wxbox p{margin:6px 0 10px}.wxbox a{color:#fff;font-size:13px}.wxbox button{display:block;width:100%;margin:0 0 10px;background:#fff!important;color:#0c4a80!important;box-shadow:none!important}
+.wxplace{display:block;font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.wxnow{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:10px;margin:8px 0 10px}
+.wxnow i{font-size:38px}.wxnow>b{font-size:42px;line-height:1;font-variant-numeric:tabular-nums}.wxnow>span{font-size:12.500px;line-height:1.5}
+.wxdays{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wxdays>span{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:14px;background:#ffffff22}.wxdays small{font-size:12px;font-weight:400}.wxdays i{font-size:22px}
+.wxalert{display:block;margin-top:8px;padding:8px 10px;border-radius:12px;background:#fff3cd;color:#6b4a00;font-size:12.500px;font-weight:600}
+.wxsource{margin:6px 4px 0;font-size:11px}.wxsource a{color:inherit}
+@media print{.homewx,#gear{display:none}}
