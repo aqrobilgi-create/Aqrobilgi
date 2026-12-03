@@ -363,3 +363,25 @@ form.mk-item{grid-template-columns:64px minmax(0,1fr)}form.mk-item .ic{text-alig
 .mk-card2{margin:16px 0;padding:12px;border-radius:16px;border:1px dashed var(--line)}.mk-check{display:flex!important;align-items:center;gap:8px}.mk-check input{width:22px;height:22px;margin:0}
 .mk[dir=rtl] .mk-more{margin-inline-start:0}
 @media print{.mk-tabs,.mk-top{display:none}}
+
+/* ===== v2.4: səliqəli ana səhifə ===== */
+.hello{margin:2px 2px 14px}.hello h1{font-size:25px;letter-spacing:-.02em}
+.searchbar{margin:0 0 12px;box-shadow:0 8px 20px -16px #0a3d28}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);margin:0 0 14px;padding:14px 6px;border-radius:22px;background:var(--card);border:1px solid var(--line);box-shadow:0 10px 24px -18px #0a3d28}
+.sum a{text-decoration:none;text-align:center;min-width:0;padding:0 6px}.sum a+a{border-inline-start:1px solid var(--line)}
+.sum b{display:block;font-size:24px;line-height:1.1;color:#12935a}.sum a:nth-child(2) b{color:#e08600}.sum a:nth-child(3) b{color:#2f7fe0}
+.sum span{display:block;margin-top:2px;font-size:12px;color:var(--mut);font-weight:600}
+.sec-head{margin:22px 2px 10px}
+.apps.card{padding:16px 6px;gap:18px 4px;border-radius:24px}
+.app span{font-size:12px;line-height:1.2;font-weight:600;overflow-wrap:anywhere}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.ai-pill{display:flex;align-items:center;gap:10px;min-width:0;padding:12px;border-radius:20px;color:#fff;text-decoration:none;box-shadow:0 14px 22px -16px #2a2a6a}
+.ai-pill>svg{width:34px;height:34px;flex:none;padding:7px;border-radius:12px;background:#ffffff2e;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ai-pill span{display:flex;flex-direction:column;min-width:0}.ai-pill b{font-size:14px;overflow-wrap:anywhere}.ai-pill small{font-size:11px;opacity:.85;overflow-wrap:anywhere}
+.ai-pill.violet{background:linear-gradient(135deg,#7c5cff,#4b3acb)}.ai-pill.coral{background:linear-gradient(135deg,#ff7a6b,#e0405a)}
+.today{margin-top:0;margin-bottom:14px}
+.card.welcome{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:16px;text-align:start;margin:0 0 14px}
+.card.welcome h2,.card.welcome p{grid-column:1/-1;margin:0}.card.welcome h2{font-size:17px}.card.welcome p{font-size:14px;color:var(--mut);margin-bottom:6px}
+.card.welcome>a,.card.welcome>button{margin:0;min-height:46px}
+[href="#diag"]{--c1:#ff8a7a;--c2:#e0405a}[href="#tasks"]{--c1:#37d6a0;--c2:#0f9a6c}[href="#peyk"]{--c1:#34c38f;--c2:#0d8a5f}
+.wxbox{padding:14px 16px}.wxbox p{margin:6px 0 12px;font-size:14px;line-height:1.35}.wxbox button{min-height:46px;margin:0 0 8px}

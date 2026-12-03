@@ -1,5 +1,5 @@
 // v2.0: haqqında və məxfilik, sistem yoxlaması, quraşdırma, xəta qeydi
-const APP_VERSION = '2.3';
+const APP_VERSION = '2.4';
 
 // ---------- gözlənilməz xətalar: yalnız yaddaşda saxlanır, heç yerə göndərilmir ----------
 const errorLog = [];

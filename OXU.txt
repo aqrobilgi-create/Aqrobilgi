@@ -1,4 +1,15 @@
-AQROBİLGİ DIGITAL GLOBAL — veb versiya 2.3
+AQROBİLGİ DIGITAL GLOBAL — veb versiya 2.4
+
+2.4-DƏ YENİ — SƏLİQƏLİ ƏSAS SƏHİFƏ VƏ YENİ NİŞAN
+1. Əsas səhifə yenidən yığıldı: səhifə təxminən 2 dəfə qısaldı (2781 px-dən 1300 px-ə).
+2. Bazar kartı Əsas səhifədən çıxarıldı. Bazar altdakı menyuda düymə kimi qalır.
+3. Böyük şəkil, 3 uzun siyahı və hesablayıcılar əvəzinə: yığcam xülasə (sahə, hektar, plan) və 8 bölmə düyməsi.
+   "Qısayollar"da seçdiyiniz düymələr burada göstərilir.
+4. AI Aqronom və Foto diaqnoz iki yığcam düymədir. Hava, bələdçi və təsisat kartları kiçildi.
+5. Yeni tətbiq nişanı (yarpaq, günəş, sahə xətti) və başlıqdakı loqo. Android-də köhnə nişan qalarsa,
+   tətbiqi ana ekrandan silib yenidən əlavə edin.
+Qeyd: "Sadə görünüş" ayarı artıq Əsas səhifəyə təsir etmir, çünki Əsas səhifə həmişə sadədir.
+Hesablayıcılar Alətlər, təsərrüfat bölmələri isə Təsərrüfat və Məlumat menyusundadır.
 
 2.3-DƏ YENİ — AGROMARKET (SINAQ REJİMİ)
 1. Alt menyuda yeni "Bazar" bölməsi: 13 kateqoriya, axtarış, bölgə, qiymət filtri və sıralama.
