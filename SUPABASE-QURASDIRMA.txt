@@ -1,0 +1,17 @@
+AGROMARKET — SUPABASE QURAŞDIRMASI (pulsuz, telefonla)
+
+VACİB: Hazırda AgroMarket SINAQ REJİMİNDƏDİR (məlumat yalnız həmin telefonda saxlanır).
+Tətbiqin Supabase ilə birləşən hissəsi hələ yazılmayıb. Aşağıdakı addımlar bazanı hazırlayır.
+Bitirəndən sonra mənə YALNIZ "Project URL" və "anon / publishable key" göndərin.
+HEÇ VAXT "service_role" və ya "secret" açarını göndərməyin və hara isə yazmayın.
+
+1) supabase.com saytına girin, "Start your project" ilə GitHub və ya e-poçtla qeydiyyatdan keçin.
+2) "New project" basın: ad yazın (məs. agromarket), güclü baza parolu seçin (saxlayın), region: Frankfurt (EU Central).
+3) Layihə hazır olanda sol menyuda "SQL Editor" > "New query" açın.
+4) supabase-schema.sql faylının bütün mətnini kopyalayıb yapışdırın, "Run" basın. "Success" görməlisiniz.
+5) "Authentication" > "Providers" bölməsində Email açıq qalsın.
+6) Öz hesabınızı tətbiq birləşəndən sonra yaradın. Sonra SQL Editor-da faylın sonundakı admin sətrini (öz e-poçtunuzla) BİR dəfə işlədin.
+7) "Project Settings" > "API" bölməsindən göndərin: Project URL və anon/publishable açar.
+
+Təhlükəsizlik: bütün cədvəllərdə RLS (sətir səviyyəsində giriş qaydaları) aktivdir. Yeni satıcı və elanlar admin təsdiqinə qədər "yoxlamada" qalır. İstifadəçi öz statusunu və rolunu dəyişə bilməz.
+Yoxlama: SQL yerli PostgreSQL-də Supabase auth/storage təqlidi ilə sınanıb (17 təhlükəsizlik ssenarisi). Real Supabase layihəsində hələ sınanmayıb.

@@ -225,6 +225,7 @@ const ICONS = {
   stock:'<path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/>',
   guide:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.500l-2 5-5 2 2-5z"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>',
+  market:'<path d="M4 9h16l-1.200 10a2 2 0 0 1-2 1.800H7.200a2 2 0 0 1-2-1.800zM8 9V7a4 4 0 0 1 8 0v2M9 13v2M15 13v2"/>',
   settings:'<circle cx="12" cy="12" r="3.200"/><path d="M12 2.500l1.600 2.700 3.100-.600.600 3.100 2.700 1.600-1.600 2.700 1.600 2.700-2.700 1.600-.600 3.100-3.100-.600L12 21.500l-1.600-2.700-3.100.600-.600-3.100L4 14.700 5.600 12 4 9.300l2.700-1.600.6-3.100 3.100.600z"/>',
   weather:'<circle cx="8" cy="8" r="3"/><path d="M8 2v1M2 8h1M3.800 3.800l.700.700M12.200 3.800l-.700.700M10 20h8a3.500 3.500 0 0 0 0-7 5 5 0 0 0-9.500 1A3 3 0 0 0 10 20z"/>',
   tasks:'<path d="M4 6l2 2 3-4M4 13l2 2 3-4M4 20l2 1 3-3M12 6h8M12 13h8M12 20h8"/>',
@@ -235,12 +236,13 @@ const ICONS = {
   plants:'<path d="M12 21v-9M12 13C7 13 4 10 4 5c5 0 8 3 8 8zM12 12c0-5 3-8 8-8 0 5-3 8-8 8zM7 21h10"/>'
 };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
-const NAMES = { about: 'Haqqında və məxfilik', system: 'Sistem yoxlaması', peyk: 'Peyk və ölçmə', orchard: 'Ağac pasportu', passport: 'Ağac', convert: 'Çevirici', shortcuts: 'Qısayollar', month: 'İş təqvimi', stock: 'Anbar', guide: 'Bələdçi', search: 'Axtarış', settings: 'Ayarlar', weather: 'Hava', tasks: 'Tapşırıqlar', field: 'Sahə səhifəsi', academy: 'Akademiya', reports: 'Hesabatlar', diags: 'Diaqnoz tarixçəsi', fert: 'Gübrə', water: 'Suvarma', trees: 'Ağac sayı', micro: 'Mikroelement', foliar: 'Yarpaq gübrəsi', fertigation: 'Fertiqasiya', drip: 'Damcı sistemi', compat: 'Uyğunluq', calendar: 'Təqvim', fields: 'Sahələrim', notes: 'Jurnal', soil: 'Torpaq', plants: 'Bitki bazası', data: 'Məlumatlarım' };
-const SUB = { about: 'Versiya, məlumat, mənbələr', system: 'Telefonda nə işləyir', peyk: 'Sahəni nişanlayın, ölçün', orchard: 'Hər ağacın tarixçəsi', passport: 'Ağacın tarixçəsi', convert: 'Sahə, çəki, həcm', shortcuts: 'Əsas səhifəni uyğunlaşdırın', month: 'Ayın işləri', stock: 'Material qalığı', guide: 'Proqramdan necə istifadə etməli', search: 'Hər şeyi bir yerdən tapın', settings: 'Ad, görünüş, yazı ölçüsü', weather: 'Proqnoz və risklər', tasks: 'Görüləcək işlər', academy: 'Dərslər və testlər', reports: 'Xərc və məhsuldarlıq', diags: 'Saxlanmış nəticələr', fields: 'Sahə reyestri', notes: 'İşlər və xərclər', soil: 'pH, EC, qida elementləri', plants: 'Kataloq və qeydlər', data: 'Nüsxə və bərpa', calendar: 'Suvarma planı' };
+const NAMES = { market: 'AgroMarket', about: 'Haqqında və məxfilik', system: 'Sistem yoxlaması', peyk: 'Peyk və ölçmə', orchard: 'Ağac pasportu', passport: 'Ağac', convert: 'Çevirici', shortcuts: 'Qısayollar', month: 'İş təqvimi', stock: 'Anbar', guide: 'Bələdçi', search: 'Axtarış', settings: 'Ayarlar', weather: 'Hava', tasks: 'Tapşırıqlar', field: 'Sahə səhifəsi', academy: 'Akademiya', reports: 'Hesabatlar', diags: 'Diaqnoz tarixçəsi', fert: 'Gübrə', water: 'Suvarma', trees: 'Ağac sayı', micro: 'Mikroelement', foliar: 'Yarpaq gübrəsi', fertigation: 'Fertiqasiya', drip: 'Damcı sistemi', compat: 'Uyğunluq', calendar: 'Təqvim', fields: 'Sahələrim', notes: 'Jurnal', soil: 'Torpaq', plants: 'Bitki bazası', data: 'Məlumatlarım' };
+const SUB = { market: 'Alın, satın, birbaşa danışın', about: 'Versiya, məlumat, mənbələr', system: 'Telefonda nə işləyir', peyk: 'Sahəni nişanlayın, ölçün', orchard: 'Hər ağacın tarixçəsi', passport: 'Ağacın tarixçəsi', convert: 'Sahə, çəki, həcm', shortcuts: 'Əsas səhifəni uyğunlaşdırın', month: 'Ayın işləri', stock: 'Material qalığı', guide: 'Proqramdan necə istifadə etməli', search: 'Hər şeyi bir yerdən tapın', settings: 'Ad, görünüş, yazı ölçüsü', weather: 'Proqnoz və risklər', tasks: 'Görüləcək işlər', academy: 'Dərslər və testlər', reports: 'Xərc və məhsuldarlıq', diags: 'Saxlanmış nəticələr', fields: 'Sahə reyestri', notes: 'İşlər və xərclər', soil: 'pH, EC, qida elementləri', plants: 'Kataloq və qeydlər', data: 'Nüsxə və bərpa', calendar: 'Suvarma planı' };
 const lang = () => readStore('aqro-settings').lang === 'ru' ? 'ru' : 'az';
 const L = (az, ru) => lang() === 'ru' ? ru : az;
 const title = k => L(NAMES[k], RU[k]?.[0] || NAMES[k]);
 const RU = {
+  market: ['AgroMarket', 'Покупайте и продавайте напрямую'],
   about: ['О программе', 'Версия и конфиденциальность'], system: ['Проверка системы', 'Что работает на телефоне'],
   peyk: ['Спутник и замер', 'Отметьте и измерьте участок'],
   orchard: ['Паспорт деревьев', 'История каждого дерева'],
@@ -252,7 +254,7 @@ const RU = {
   fert: ['Удобрения', ''], water: ['Полив', ''], fertigation: ['Фертигация', ''], foliar: ['Листовая подкормка', ''], micro: ['Микроэлементы', ''], drip: ['Капельный полив', ''], compat: ['Совместимость', ''], trees: ['Число деревьев', ''],
   ai: ['AI Агроном', ''], diag: ['Диагностика по фото', ''], tools: ['Инструменты', ''], farm: ['Хозяйство', '']
 };
-const NAV = { home: ['Əsas', 'Главная'], tools: ['Alətlər', 'Расчёты'], ai: ['AI', 'AI'], farm: ['Təsərrüfat', 'Хозяйство'], data: ['Məlumat', 'Данные'] };
+const NAV = { home: ['Əsas', 'Главная'], market: ['Bazar', 'Рынок'], tools: ['Alətlər', 'Расчёты'], ai: ['AI', 'AI'], farm: ['Təsərrüfat', 'Хозяйство'], data: ['Məlumat', 'Данные'] };
 const paintNav = () => document.querySelectorAll('nav a').forEach(a => { const n = NAV[a.hash.slice(1)]; if (n) a.querySelector('span').textContent = L(...n); });
 const CALCS = ['fert', 'water', 'fertigation', 'foliar', 'micro', 'drip', 'compat', 'trees'];
 const app = k => `<a class="app" href="#${k}"><i>${svg(k)}</i><span>${title(k)}</span></a>`;
@@ -667,6 +669,10 @@ const peykBridge = {
   toast
 };
 const pages = {
+  market() {
+    view.innerHTML = '<div id="marketroot"></div>';
+    MARKET.mount(document.getElementById('marketroot'), { toast });
+  },
   peyk() {
     view.innerHTML = '<h1>Peyk və ölçmə</h1><p class="muted">Sahənizi ölçün və sərhədini yadda saxlayın.</p>' +
       (WEB ? '' : '<div class="card remind"><h2>Peyk görüntüsü burada işləmir</h2><p>Claude linki kənar peyk serverlərinə qoşula bilmir. Burada künc koordinatları ilə ölçmək və sərhədi saxlamaq olar. Peyk görüntüsü, GPS və NDVI veb versiyadadır.</p></div>') + '<div id="peykroot" class="peyk"></div>';
@@ -686,6 +692,7 @@ const pages = {
     const last = db.notes.slice(-3).reverse();
     view.innerHTML = `<div class="hello"><small>${new Date().getDate()} ${L(month, monthRu)}</small><h1 class="plain">${hello}${readStore('aqro-settings').name ? ', ' + esc(readStore('aqro-settings').name) : ''} 👋</h1></div>
     ${weatherCard()}
+    <a class="today market-card" href="#market"><i>${svg('market')}</i><span><b>AgroMarket</b><small>${L('Alın, satın, birbaşa danışın', 'Покупайте и продавайте напрямую')}</small></span><em>›</em></a>
     <a class="searchbar" href="#search">${svg('search')}<span>${L('Sahə, qeyd və ya alət axtar', 'Поиск участков, записей, разделов')}</span></a>
     <section class="hero"><svg class="land" viewBox="0 0 400 160" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle class="halo" cx="326" cy="42" r="34" fill="#ffd84d" opacity=".28"/><circle cx="326" cy="42" r="21" fill="#ffd84d"/><g transform="translate(235 38) scale(0.9)"><path class="cloud" d="M8 20a10 10 0 0 1 2-19 15 15 0 0 1 28-1 11 11 0 0 1 6 20z" fill="#fff" opacity=".85"/></g><g transform="translate(130 48) scale(0.6)"><path class="cloud two" d="M8 20a10 10 0 0 1 2-19 15 15 0 0 1 28-1 11 11 0 0 1 6 20z" fill="#fff" opacity=".85"/></g><path d="M0 104Q90 58 190 94T400 78V160H0Z" fill="#59c26a"/><path d="M0 124Q130 86 250 118T400 112V160H0Z" fill="#2f9a50"/><path d="M0 144Q120 114 230 136T400 134V160H0Z" fill="#1d7540"/><g class="furrow" fill="none" stroke="#d8f77a" stroke-width="2.5" stroke-dasharray="7 9" opacity=".75"><path d="M205 133Q160 145 70 162M220 135Q200 148 165 162M236 136Q240 150 250 162M252 135Q285 148 335 162"/></g><g transform="translate(34 136) scale(1)"><g class="sway" style="animation-delay:-0s"><path d="M0 0V-26" stroke="#c8f7a8" stroke-width="3" fill="none"/><path d="M0-14C-14-14-18-24-18-29C-6-29 0-23 0-14ZM0-22C0-34 9-39 19-39C19-28 11-22 0-22Z" fill="#a6ec6e"/></g></g><g transform="translate(62 142) scale(0.7)"><g class="sway" style="animation-delay:-1.2s"><path d="M0 0V-26" stroke="#c8f7a8" stroke-width="3" fill="none"/><path d="M0-14C-14-14-18-24-18-29C-6-29 0-23 0-14ZM0-22C0-34 9-39 19-39C19-28 11-22 0-22Z" fill="#a6ec6e"/></g></g><g transform="translate(366 138) scale(0.95)"><g class="sway" style="animation-delay:-0.6s"><path d="M0 0V-26" stroke="#c8f7a8" stroke-width="3" fill="none"/><path d="M0-14C-14-14-18-24-18-29C-6-29 0-23 0-14ZM0-22C0-34 9-39 19-39C19-28 11-22 0-22Z" fill="#a6ec6e"/></g></g><g transform="translate(338 134) scale(0.65)"><g class="sway" style="animation-delay:-1.8s"><path d="M0 0V-26" stroke="#c8f7a8" stroke-width="3" fill="none"/><path d="M0-14C-14-14-18-24-18-29C-6-29 0-23 0-14ZM0-22C0-34 9-39 19-39C19-28 11-22 0-22Z" fill="#a6ec6e"/></g></g></svg><div class="htext"><p>Aqrobilgi</p><h2>${L('Təsərrüfatınız ovcunuzun içində', 'Ваше хозяйство на ладони')}</h2></div></section>
     <div class="stats"><a href="#fields"><b>${db.fields.length}</b><span>${L('Sahə', 'Участки')}</span></a><a href="#fields"><b>${fmt(db.fields.reduce((s, f) => s + (+f.area || 0), 0))}</b><span>${L('Hektar', 'Гектары')}</span></a><a href="#calendar"><b>${open.length}</b><span>${L('Açıq plan', 'Планы')}</span></a></div>

@@ -1,4 +1,14 @@
-AQROBİLGİ DIGITAL GLOBAL — veb versiya 2.2
+AQROBİLGİ DIGITAL GLOBAL — veb versiya 2.3
+
+2.3-DƏ YENİ — AGROMARKET (SINAQ REJİMİ)
+1. Alt menyuda yeni "Bazar" bölməsi: 13 kateqoriya, axtarış, bölgə, qiymət filtri və sıralama.
+2. Satıcı qeydiyyatı, mağaza, elan əlavəsi (bir neçə şəkil), statistika (baxış, zəng, WhatsApp).
+3. Alıcı birbaşa zəng və ya WhatsApp edir. Ödəniş və komissiya yoxdur.
+4. Admin paneli (yalnız sınaq): satıcı/elan təsdiqi, kateqoriyalar, şikayətlər.
+5. 8 dil: az, en, tr, de, ru, ar (sağdan sola), es, fr. Ana səhifədə Bazar kartı, ana ekran qısayolu.
+MƏHDUDİYYƏT: Bazar məlumatı YALNIZ bu telefonda saxlanır, başqaları görmür.
+Admin işarəsi sınaq üçündür, təhlükəsizlik deyil. Supabase ilə real rejim hələ qoşulmayıb:
+supabase-schema.sql və SUPABASE-QURASDIRMA.txt hazırdır. Tərcümələri doğma danışan yoxlamalıdır.
 
 2.2-DƏ YENİ
 1. Yeni tətbiq ikonu. Quraşdırılmış tətbiqdə köhnə ikon bir müddət qala bilər.

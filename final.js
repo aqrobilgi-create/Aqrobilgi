@@ -1,5 +1,5 @@
 // v2.0: haqqında və məxfilik, sistem yoxlaması, quraşdırma, xəta qeydi
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.3';
 
 // ---------- gözlənilməz xətalar: yalnız yaddaşda saxlanır, heç yerə göndərilmir ----------
 const errorLog = [];
@@ -109,7 +109,7 @@ const FINAL_PAGES = {
       card('İnternetə nə göndərilir', window.ARTIFACT ? ['AI funksiyasından istifadə edəndə yazdığınız sual, seçdiyiniz foto və cavab üçün lazım olan məlumat Claude-a göndərilir.', 'Mikrofonla sual verəndə səs brauzerin və ya Claude tətbiqinin nitqi tanıma xidməti ilə mətnə çevrilir.', 'Bu linkdə hava və peyk xidmətlərinə sorğu göndərilmir.'] :
         ['<b>Hava proqnozu:</b> seçilən yerin koordinatı MET Norway xidmətinə gedir. Ana səhifədə avtomatik hava üçün icazə versəniz, yeriniz təxminən 1 km dəqiqliklə yuvarlaqlaşdırılıb göndərilir. Ayarlardan söndürmək olar.', '<b>Peyk xəritəsinin fonu:</b> baxdığınız ərazinin xəritə hissələri EOX serverlərindən yüklənir, yəni server baxdığınız ərazini görə bilər.', '<b>Peyk:</b> axtarılan yer və ya sahə sərhədi Element 84 kataloquna, şəkil sorğuları isə Amazon (AWS) serverlərinə gedir.', '<b>AI:</b> yalnız özünüz AI ayarlarını yazandan sonra sual və fotolar sizin göstərdiyiniz Worker ünvanına, oradan isə Worker-də qurulmuş AI xidmətinə gedir.', 'Hər internet xidməti adi qaydada IP ünvanınızı da görə bilər.']) +
       card('Bilməli olduqlarınız', ['Hesablamalar və AI cavabları köməkçi məlumatdır, aqronom rəyini əvəz etmir. AI diaqnozu yalnız ehtimaldır.', 'Dərmanlamadan əvvəl preparatın rəsmi etiketini oxuyun və mütəxəssislə məsləhətləşin. Zəhərlənmə zamanı 103-ə zəng edin.', 'Peyklə ölçmə təxminidir və kadastr sənədi deyil. NDVI və digər peyk göstəriciləri xəstəlik və ya zərərverici diaqnozu qoymur.', 'Dərslərin mətni mütəxəssis tərəfindən yoxlanmayıb.']) +
-      card('Mənbələr', ['Hava məlumatı: MET Norway.', 'Peyk məlumatı: Copernicus Sentinel-2 (Element 84 Earth Search).', 'Xəritə fonu: Sentinel-2 cloudless – s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0.']) +
+      card('Mənbələr', ['Hava məlumatı: MET Norway.', 'AgroMarket (bu versiyada sınaq rejimi): elanlar, mağaza və sevimlilər yalnız bu telefonun brauzerində saxlanır və heç yerə göndərilmir. Şəkillər telefonda kiçildilir.', 'Peyk məlumatı: Copernicus Sentinel-2 (Element 84 Earth Search).', 'Xəritə fonu: Sentinel-2 cloudless – s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0.']) +
       '<a class="line" href="#system"><span><b>Sistem yoxlaması</b><small>Bu telefonda nə işləyir</small></span><em>›</em></a>';
   }
 };
